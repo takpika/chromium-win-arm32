@@ -6,3 +6,9 @@
 
 target_os = "win"
 target_cpu = "arm"
+
+# V8's snapshot and generators are built by the host OS's 32-bit ARM toolchain: the bit width of the
+# target, the same choice v8/gni/snapshot_toolchain.gni makes for 32-bit ARM on an arm64 host of the
+# same OS. (The x64-host default, the x86 ARM simulator, would generate A32 code; win-arm32 runs
+# Thumb-2 only.)
+v8_snapshot_toolchain = "//build/toolchain/linux:clang_arm"
