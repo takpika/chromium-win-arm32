@@ -7,6 +7,11 @@
 target_os = "win"
 target_cpu = "arm"
 
+# The compiler and linker: llvm-mingw (clang/lld for the *-w64-windows-gnu triples Windows on ARM32 is
+# compiled for), installed here by build_llvm_winrt.sh. Chromium's own clang (third_party/llvm-build)
+# is downloaded for x86-64 Linux hosts only.
+clang_base_path = "/home/winrt/sdk/llvm-mingw-winrt"
+
 # V8's snapshot and generators are built by the host OS's 32-bit ARM toolchain: the bit width of the
 # target, the same choice v8/gni/snapshot_toolchain.gni makes for 32-bit ARM on an arm64 host of the
 # same OS. (The x64-host default, the x86 ARM simulator, would generate A32 code; win-arm32 runs
