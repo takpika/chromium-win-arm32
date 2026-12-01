@@ -157,6 +157,9 @@ template("midl") {
     } else if (current_cpu == "arm64") {
       win_tool_arch = "environment.arm64"
       idl_target_platform = "arm64"
+    } else if (current_cpu == "arm") {
+      win_tool_arch = "environment.arm"
+      idl_target_platform = "arm32"
     } else {
       assert(false, "Need environment for this arch")
     }
