@@ -183,7 +183,11 @@ template("clang_lib") {
         } else if (current_cpu == "arm64") {
           _suffix = "-aarch64"
         } else if (current_cpu == "arm") {
+          # Windows on ARM32 compiles for armv7-w64-windows-gnu; its runtimes are
+          # llvm-mingw's, which carry MinGW names (libclang_rt.<lib>-arm.a).
+          _prefix = "lib"
           _suffix = "-arm"
+          _ext = "a"
         } else {
           assert(false)  # Unhandled cpu type
         }

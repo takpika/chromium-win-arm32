@@ -18,4 +18,17 @@ curl -sfL -o "$T/llvm-mingw.tar.xz" \
 echo "$SHA  $T/llvm-mingw.tar.xz" | sha256sum -c -
 rm -rf "$OUT"; mkdir -p "$OUT"
 tar -xf "$T/llvm-mingw.tar.xz" -C "$OUT" --strip-components=1
+# compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
+# the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
+# toolchain's (the build host's CPU), the V8 snapshot toolchain's (32-bit ARM Linux, winrt_arm_args.gni) and
+# the x64 Windows helper toolchain's (MSVC target, Chromium's own Windows naming). Chromium's own clang
+# package (third_party/llvm-build: DEPS-pinned, fetched by the gclient hook of every checkout) carries these
+# target libraries; they are copied from there.
+SRC=$(cd "$(dirname "$0")/../../.." && pwd)
+R=$SRC/third_party/llvm-build/Release+Asserts/lib/clang/23/lib
+for f in $A-unknown-linux-gnu/libclang_rt.builtins.a armv7-unknown-linux-gnueabihf/libclang_rt.builtins.a \
+         windows/clang_rt.builtins-x86_64.lib; do
+  mkdir -p "$OUT/lib/clang/23/lib/$(dirname "$f")"
+  cp "$R/$f" "$OUT/lib/clang/23/lib/$f"
+done
 "$OUT/bin/clang" --version | head -1
