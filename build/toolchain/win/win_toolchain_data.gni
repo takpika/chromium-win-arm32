@@ -41,6 +41,19 @@ declare_args() {
                     ],
                     "scope")
   }
+  if (target_cpu == "arm") {
+    win_toolchain_data_arm =
+        exec_script("//build/toolchain/win/setup_toolchain.py",
+                    [
+                      visual_studio_path,
+                      windows_sdk_path,
+                      visual_studio_runtime_dirs,
+                      "win",
+                      "arm",
+                      "environment.arm",
+                    ],
+                    "scope")
+  }
 }
 
 if (current_cpu == "x86") {
@@ -49,6 +62,8 @@ if (current_cpu == "x86") {
   current_win_toolchain_data = win_toolchain_data_x64
 } else if (current_cpu == "arm64") {
   current_win_toolchain_data = win_toolchain_data_arm64
+} else if (current_cpu == "arm") {
+  current_win_toolchain_data = win_toolchain_data_arm
 } else {
   assert(false,
          "Unsupported cpu ${current_cpu}, add it to win_toolchain_data.gni")
