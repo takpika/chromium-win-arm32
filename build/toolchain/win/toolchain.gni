@@ -787,6 +787,8 @@ template("win_toolchains") {
     win_toolchain_data = win_toolchain_data_x64
   } else if (toolchain_arch == "arm64") {
     win_toolchain_data = win_toolchain_data_arm64
+  } else if (toolchain_arch == "arm") {
+    win_toolchain_data = win_toolchain_data_arm
   } else {
     error("Unsupported toolchain_arch, add it to win_toolchain_data.gni")
   }

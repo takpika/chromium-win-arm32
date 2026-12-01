@@ -48,6 +48,15 @@ if (target_cpu == "arm64") {
   }
 }
 
+if (target_cpu == "arm") {
+  win_toolchains("arm") {
+    toolchain_arch = "arm"
+  }
+  win_toolchains("x64") {
+    toolchain_arch = "x64"
+  }
+}
+
 # WinUWP toolchains. Only define these when targeting them.
 
 if (target_os == "winuwp") {
