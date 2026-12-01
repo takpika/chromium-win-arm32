@@ -182,6 +182,8 @@ template("clang_lib") {
           _suffix = "-i386"
         } else if (current_cpu == "arm64") {
           _suffix = "-aarch64"
+        } else if (current_cpu == "arm") {
+          _suffix = "-arm"
         } else {
           assert(false)  # Unhandled cpu type
         }
