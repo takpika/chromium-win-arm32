@@ -350,6 +350,8 @@ if (is_linux || is_chromeos) {
     rust_abi_target = "x86_64-pc-windows-msvc"
   } else if (current_cpu == "x86") {
     rust_abi_target = "i686-pc-windows-msvc"
+  } else if (current_cpu == "arm") {
+    rust_abi_target = "thumbv7a-pc-windows-msvc"
   } else {
     assert(false, "Architecture not supported")
   }
