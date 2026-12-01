@@ -176,6 +176,8 @@ if (enable_nocompile_tests) {
           win_toolchain_data = win_toolchain_data_x64
         } else if (target_cpu == "arm64") {
           win_toolchain_data = win_toolchain_data_arm64
+        } else if (target_cpu == "arm") {
+          win_toolchain_data = win_toolchain_data_arm
         } else {
           error("Unsupported target_cpu, add it to win_toolchain_data.gni")
         }
