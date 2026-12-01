@@ -112,6 +112,8 @@ config("compiler") {
       }
     } else if (current_cpu == "arm64") {
       cflags += [ "--target=aarch64-pc-windows" ]
+    } else if (current_cpu == "arm") {
+      cflags += [ "--target=armv7-w64-windows-gnu" ]
     } else {
       assert(false, "unknown current_cpu " + current_cpu)
     }
