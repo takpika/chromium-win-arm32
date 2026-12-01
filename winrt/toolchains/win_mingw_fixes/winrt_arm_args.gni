@@ -1,0 +1,8 @@
+# GN build arguments of the Windows on ARM32 product build (Surface 2 / Windows RT 8.1 and
+# Surface Pro X / Windows 11 ARM64 running ARM32). A build directory's args.gn is exactly:
+#   import("//winrt/toolchains/win_mingw_fixes/winrt_arm_args.gni")
+# The Windows toolchain is depot_tools' toolchain package made by make_win_toolchain_package.sh and
+# installed with build/vs_toolchain.py update (docs/win_cross.md), so no toolchain path is set here.
+
+target_os = "win"
+target_cpu = "arm"

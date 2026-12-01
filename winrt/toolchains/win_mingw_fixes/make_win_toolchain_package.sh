@@ -1,0 +1,111 @@
+#!/bin/sh
+# Builds the Windows toolchain package of the win-arm32 build in depot_tools' format: the package that
+# docs/win_cross.md has builders outside Google make with depot_tools/win_toolchain/package_from_installed.py
+# and install with
+#   DEPOT_TOOLS_WIN_TOOLCHAIN_BASE_URL=<dir of the zip> GYP_MSVS_HASH_<TOOLCHAIN_HASH>=<hash> \
+#     python3 build/vs_toolchain.py update --force
+# This build has no Windows machine with Visual Studio, so the same layout is assembled from Microsoft's
+# own packages with xwin (pinned versions below), for the four Windows CPUs: x86, x64 and arm64 (the
+# toolchains build/toolchain/win/win_toolchain_data.gni describes for every Windows build on this host)
+# and arm (this port's target):
+#   VC/Tools/MSVC/14.44.17.14            MSVC C runtime and ATL headers/libraries (x86, x64, arm, arm64)
+#   Windows Kits/10/Include/10.0.26100.0 Windows SDK 10.0.26100 headers (the SDK Chromium 150 requires,
+#                                        base/win/windows_version.cc, build/vs_toolchain.py SDK_VERSION)
+#   Windows Kits/10/Lib/10.0.26100.0     its libraries for x86, x64, arm64
+#   Windows Kits/10/Lib/10.0.22621.0     Windows SDK 10.0.22621 libraries for arm: 10.0.26100 ships no
+#                                        32-bit ARM libraries; 10.0.22621 is the last SDK that has them
+#   Windows Kits/10/bin/SetEnv.<cpu>.json the environment setup_toolchain.py's hermetic mode reads, in the
+#                                        format package_from_installed.py writes, naming the directories
+#                                        above (paths relative to the package root)
+#   VS_VERSION                           2022 (MSVC 14.44 is Visual Studio 2022's toolset)
+#   VC/Tools/MSVC/14.44.17.14/bin/HostX64/<cpu>/cl.exe
+#                                        setup_toolchain.py looks up cl.exe on that PATH; the package
+#                                        contains no MSVC compiler binaries (xwin installs none), so this
+#                                        file only fails with a message saying so. Clang toolchains never
+#                                        run it (they use clang_base_path's clang-cl).
+# Output: $OUT/<hash>.zip and $OUT/<hash>.files (sorted sha256 manifest), <hash> = depot_tools' toolchain
+# hash of the tree (get_toolchain_if_necessary.CalculateHash, the check the installer itself makes).
+set -eu
+SRC=$(cd "$(dirname "$0")/../../.." && pwd)
+OUT=${OUT:-/home/winrt/sdk/win_toolchain_package}
+CACHE=${CACHE:-/home/winrt/sdk/staging/xwin-cache}
+VC=14.44.17.14
+xwin --version | grep -qx "xwin 0.10.0"
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+# --disable-symlinks: no lower-case alias links (the package is used case-insensitively, as on Windows
+# and through the ciopfs mount build/vs_toolchain.py sets up on Linux, where an alias and its target are
+# one name).
+# MSVC CRT/ATL for all four CPUs, with SDK 10.0.26100 for x86/x64/arm64.
+xwin --accept-license --include-atl --arch x86,x86_64,aarch64 --manifest-version 17 --sdk-version 10.0.26100 \
+  --crt-version $VC --cache-dir "$CACHE" \
+  splat --copy --use-winsysroot-style --preserve-ms-arch-notation --disable-symlinks --output "$T/a"
+# 32-bit ARM: the MSVC CRT/ATL libraries and the Windows SDK 10.0.22621 libraries.
+xwin --accept-license --include-atl --arch aarch --manifest-version 17 --sdk-version 10.0.22621 \
+  --crt-version $VC --cache-dir "$CACHE" \
+  splat --copy --use-winsysroot-style --preserve-ms-arch-notation --disable-symlinks --output "$T/b"
+# The tree is assembled in a directory named vs_files: depot_tools hashes each path relative to the
+# installed root's parent (vs_files\<file> once installed), so the name is part of the hash.
+P=$T/vs_files
+mkdir -p "$P/VC/Tools/MSVC" "$P/Windows Kits/10/Include" "$P/Windows Kits/10/Lib" "$P/Windows Kits/10/bin"
+mv "$T/a/VC/Tools/MSVC/$VC" "$P/VC/Tools/MSVC/$VC"
+mv "$T/b/VC/Tools/MSVC/$VC/lib/arm" "$P/VC/Tools/MSVC/$VC/lib/arm"
+# The headers of the two runs' MSVC trees are the same files (same CRT/ATL version).
+diff -r "$T/b/VC/Tools/MSVC/$VC/include" "$P/VC/Tools/MSVC/$VC/include" >/dev/null
+# xwin names the SDK directories 10.0.<build>; an SDK installation (and the version strings Chromium
+# uses) carries the trailing .0.
+mv "$T/a/Windows Kits/10/Include/10.0.26100" "$P/Windows Kits/10/Include/10.0.26100.0"
+mv "$T/a/Windows Kits/10/Lib/10.0.26100" "$P/Windows Kits/10/Lib/10.0.26100.0"
+mkdir -p "$P/Windows Kits/10/Lib/10.0.22621.0/um" "$P/Windows Kits/10/Lib/10.0.22621.0/ucrt"
+mv "$T/b/Windows Kits/10/Lib/10.0.22621/um/arm" "$P/Windows Kits/10/Lib/10.0.22621.0/um/arm"
+mv "$T/b/Windows Kits/10/Lib/10.0.22621/ucrt/arm" "$P/Windows Kits/10/Lib/10.0.22621.0/ucrt/arm"
+# Visual Studio version of this MSVC toolset (14.44 = Visual Studio 2022), as package_from_installed.py
+# records it; get_toolchain_if_necessary.py copies it into the installed toolchain's description.
+echo 2022 > "$P/VS_VERSION"
+for cpu in x86 x64 arm arm64; do
+  d="$P/VC/Tools/MSVC/$VC/bin/HostX64/$cpu"; mkdir -p "$d"
+  printf '#!/bin/sh\necho "cl.exe: this toolchain package has no MSVC compiler binaries; compile with clang-cl" >&2\nexit 1\n' > "$d/cl.exe"
+done
+python3 - "$P" "$VC" <<'PY'
+import json, os, sys
+root, vc = sys.argv[1], sys.argv[2]
+vct = ["VC", "Tools", "MSVC", vc]
+inc = "10.0.26100.0"
+def sdklib(cpu):
+    v = "10.0.22621.0" if cpu == "arm" else inc
+    return [["Windows Kits", "10", "Lib", v, "um", cpu], ["Windows Kits", "10", "Lib", v, "ucrt", cpu]]
+for cpu in ("x86", "x64", "arm", "arm64"):
+    env = {
+        "VSINSTALLDIR": [[".\\"]],
+        "VCINSTALLDIR": [["VC\\"]],
+        "INCLUDE": [["Windows Kits", "10", "Include", inc, d] for d in ("um", "shared", "winrt", "ucrt")]
+                   + [vct + ["include"]],
+        "VCToolsInstallDir": [vct[:-1] + [vc + "\\"]],
+        "PATH": [vct + ["bin", "HostX64", cpu]],
+        "LIB": [vct + ["lib", cpu]] + sdklib(cpu),
+    }
+    for k in ("INCLUDE", "LIB", "PATH"):
+        for e in env[k]:
+            assert os.path.isdir(os.path.join(root, *e)), (cpu, k, e)
+    with open(os.path.join(root, "Windows Kits", "10", "bin", "SetEnv.%s.json" % cpu), "w") as f:
+        json.dump({"env": env}, f, indent=2, sort_keys=True)
+        f.write("\n")
+PY
+# depot_tools' toolchain hash, computed by depot_tools' own code (third_party/depot_tools in this tree).
+H=$(cd "$T" && python3 -c "
+import sys; sys.path.insert(0, '$SRC/third_party/depot_tools/win_toolchain')
+import get_toolchain_if_necessary as g
+print(g.CalculateHash('vs_files', None))" | tail -n 1)
+mkdir -p "$OUT"
+[ -z "$(find "$P" -type l)" ]
+( cd "$P" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do sha256sum "$f"; done ) > "$OUT/$H.files"
+rm -f "$OUT/$H.zip"
+( cd "$P" && python3 -c "
+import os, zipfile
+with zipfile.ZipFile('$OUT/$H.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+    for d, _, fs in sorted(os.walk('.')):
+        for f in sorted(fs):
+            p = os.path.join(d, f)[2:]
+            z.write(p, p)")
+echo "toolchain package $OUT/$H.zip ($(wc -l < "$OUT/$H.files") files)"
+echo "$H"
