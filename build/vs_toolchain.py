@@ -425,6 +425,12 @@ def CopyDlls(target_dir, configuration, target_cpu):
     runtime_dir = x86_runtime
   elif target_cpu == 'arm64':
     runtime_dir = arm64_runtime
+  elif target_cpu == 'arm':
+    # Windows on ARM32 links the static CRT (//build/config/win:default_crt)
+    # and depot_tools' runtime_dirs have no ARM32 entry, so there are no
+    # dynamic-CRT DLLs to copy; the debugger DLLs are copied as for the others.
+    _CopyDebugger(target_dir, target_cpu)
+    return
   else:
     raise Exception('Unknown target_cpu: ' + target_cpu)
   _CopyRuntime(target_dir, runtime_dir, target_cpu, debug=False)

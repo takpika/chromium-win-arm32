@@ -17,6 +17,14 @@
 #   Windows Kits/10/bin/SetEnv.<cpu>.json the environment setup_toolchain.py's hermetic mode reads, in the
 #                                        format package_from_installed.py writes, naming the directories
 #                                        above (paths relative to the package root)
+#   Windows Kits/10/Debuggers/<cpu>      Debugging Tools for Windows (dbghelp.dll, dbgcore.dll, symsrv.dll,
+#                                        cdb.exe, ...) for x86, x64, arm, arm64: build/vs_toolchain.py copies
+#                                        the DLLs and build/win/copy_cdb_to_output.py the debugger into the
+#                                        build directory. Visual Studio's SDK packages have no debuggers;
+#                                        they come from the Windows SDK 10.0.22621.5040 ISO's "SDK Debuggers"
+#                                        installer (the ISO pinned by sha256).
+#   DIA SDK                              Visual Studio 2022's DIA SDK (msdia140.dll, which vs_toolchain.py
+#                                        copies, and the headers/libraries Windows dump_syms builds with).
 #   VS_VERSION                           2022 (MSVC 14.44 is Visual Studio 2022's toolset)
 #   VC/Tools/MSVC/14.44.17.14/bin/HostX64/<cpu>/cl.exe
 #                                        setup_toolchain.py looks up cl.exe on that PATH; the package
@@ -31,6 +39,7 @@ OUT=${OUT:-/home/winrt/sdk/win_toolchain_package}
 CACHE=${CACHE:-/home/winrt/sdk/staging/xwin-cache}
 VC=14.44.17.14
 xwin --version | grep -qx "xwin 0.10.0"
+command -v 7z >/dev/null && command -v msiextract >/dev/null || { echo "needs 7z (p7zip) and msiextract (msitools)" >&2; exit 1; }
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 # --disable-symlinks: no lower-case alias links (the package is used case-insensitively, as on Windows
@@ -59,6 +68,41 @@ mv "$T/a/Windows Kits/10/Lib/10.0.26100" "$P/Windows Kits/10/Lib/10.0.26100.0"
 mkdir -p "$P/Windows Kits/10/Lib/10.0.22621.0/um" "$P/Windows Kits/10/Lib/10.0.22621.0/ucrt"
 mv "$T/b/Windows Kits/10/Lib/10.0.22621/um/arm" "$P/Windows Kits/10/Lib/10.0.22621.0/um/arm"
 mv "$T/b/Windows Kits/10/Lib/10.0.22621/ucrt/arm" "$P/Windows Kits/10/Lib/10.0.22621.0/ucrt/arm"
+# Debugging Tools for Windows, all four CPUs, from the Windows SDK 10.0.22621.5040 ISO (a UDF image; 7z reads it).
+ISO_URL=https://download.microsoft.com/download/cb9de490-6e67-4ac6-8c2c-6dfabb824e8a/22621.5040.250311-1927.ni_release_svc_im_WindowsSDK.iso
+ISO_SHA=c74df4298f09a92c2d54314da2643375a0f5d19e1970ede111fef83381522917
+ISO=$CACHE/WindowsSDK-22621.5040.iso
+mkdir -p "$CACHE"
+echo "$ISO_SHA  $ISO" | sha256sum -c - >/dev/null 2>&1 || curl -sfL -o "$ISO" "$ISO_URL"
+echo "$ISO_SHA  $ISO" | sha256sum -c -
+7z x -y -o"$T/iso" "$ISO" Installers >/dev/null
+msiextract -C "$T/dbg" "$T/iso/Installers/SDK Debuggers-x86_en-us.msi" >/dev/null
+mv "$T/dbg/Program Files/Windows Kits/10/Debuggers" "$P/Windows Kits/10/Debuggers"
+for cpu in x86 x64 arm arm64; do
+  for f in dbghelp.dll dbgcore.dll symsrv.dll cdb.exe; do test -f "$P/Windows Kits/10/Debuggers/$cpu/$f"; done
+done
+rm -rf "$T/iso" "$T/dbg"
+# DIA SDK: the Microsoft.VisualCpp.DIA.SDK package of the Visual Studio 2022 manifest xwin reads (URL and sha256
+# as listed there).
+DIA_URL=https://download.visualstudio.microsoft.com/download/pr/22d9a522-c856-49ae-8dac-657f20f0b815/e85173a7210a2f5ff98ae42de51ac39c460bee1dfdd2fb6cf0606ee85f790010/Microsoft.VisualCpp.DIA.SDK.vsix
+DIA_SHA=e85173a7210a2f5ff98ae42de51ac39c460bee1dfdd2fb6cf0606ee85f790010
+curl -sfL -o "$T/dia.vsix" "$DIA_URL"
+echo "$DIA_SHA  $T/dia.vsix" | sha256sum -c -
+python3 - "$T/dia.vsix" "$P" <<'PY'
+import os, sys, urllib.parse, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+prefix = "Contents/DIA SDK/"
+for info in z.infolist():
+    name = urllib.parse.unquote(info.filename)
+    if not name.startswith(prefix) or name.endswith("/"):
+        continue
+    dst = os.path.join(sys.argv[2], "DIA SDK", name[len(prefix):])
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    with z.open(info) as r, open(dst, "wb") as w:
+        w.write(r.read())
+assert os.path.isfile(os.path.join(sys.argv[2], "DIA SDK", "bin", "amd64", "msdia140.dll"))
+PY
+rm -f "$T/dia.vsix"
 # Visual Studio version of this MSVC toolset (14.44 = Visual Studio 2022), as package_from_installed.py
 # records it; get_toolchain_if_necessary.py copies it into the installed toolchain's description.
 echo 2022 > "$P/VS_VERSION"
