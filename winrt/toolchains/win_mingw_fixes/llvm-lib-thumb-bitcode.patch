@@ -1,0 +1,65 @@
+From 61c483cc7f1e12bdbb90349aa2a853da1f552c56 Mon Sep 17 00:00:00 2001
+From: Hamed <hamedghorbani17@live.com>
+Date: Thu, 12 Nov 2026 01:32:29 -0800
+Subject: [PATCH] [llvm-lib] Map thumb bitcode to IMAGE_FILE_MACHINE_ARMNT
+ (#240565)
+
+getBitcodeFileMachine knew Triple::arm but not Triple::thumb, which is
+what clang uses for 32-bit ARM Windows. So llvm-lib refused a thumbv7
+bitcode file, for example from -flto=thin, with "unknown arch in target triple".
+
+infer-machine.test now also requires the x86 target, which it already
+needed.
+
+Assisted-by: Claude Opus 5.5 (Anthropic)
+---
+ llvm/lib/ToolDrivers/llvm-lib/LibDriver.cpp | 1 +
+ llvm/test/tools/llvm-lib/Inputs/thumb.ll    | 6 ++++++
+ llvm/test/tools/llvm-lib/infer-machine.test | 8 +++++++-
+ 3 files changed, 14 insertions(+), 1 deletion(-)
+ create mode 100644 llvm/test/tools/llvm-lib/Inputs/thumb.ll
+
+diff --git a/llvm/lib/ToolDrivers/llvm-lib/LibDriver.cpp b/llvm/lib/ToolDrivers/llvm-lib/LibDriver.cpp
+index 55e59aa6ac12dd..4c5b956948fa1e 100644
+--- a/llvm/lib/ToolDrivers/llvm-lib/LibDriver.cpp
++++ b/llvm/lib/ToolDrivers/llvm-lib/LibDriver.cpp
+@@ -179,6 +179,7 @@ static Expected<COFF::MachineTypes> getBitcodeFileMachine(MemoryBufferRef MB) {
+   case Triple::x86_64:
+     return COFF::IMAGE_FILE_MACHINE_AMD64;
+   case Triple::arm:
++  case Triple::thumb:
+     return COFF::IMAGE_FILE_MACHINE_ARMNT;
+   case Triple::aarch64:
+     return T.isWindowsArm64EC() ? COFF::IMAGE_FILE_MACHINE_ARM64EC
+diff --git a/llvm/test/tools/llvm-lib/Inputs/thumb.ll b/llvm/test/tools/llvm-lib/Inputs/thumb.ll
+new file mode 100644
+index 00000000000000..85fc612f0403ca
+--- /dev/null
++++ b/llvm/test/tools/llvm-lib/Inputs/thumb.ll
+@@ -0,0 +1,6 @@
++target triple = "thumbv7-windows-coff"
++
++define dso_local void @"?f@@YAXXZ"() {
++entry:
++  ret void
++}
+diff --git a/llvm/test/tools/llvm-lib/infer-machine.test b/llvm/test/tools/llvm-lib/infer-machine.test
+index 23ecf256069e65..35684daf824dc3 100644
+--- a/llvm/test/tools/llvm-lib/infer-machine.test
++++ b/llvm/test/tools/llvm-lib/infer-machine.test
+@@ -1,4 +1,4 @@
+-REQUIRES: mips-registered-target
++REQUIRES: arm-registered-target, mips-registered-target, x86-registered-target
+ 
+ RUN: rm -rf %t && mkdir -p %t
+ 
+@@ -19,3 +19,9 @@ RUN: llvm-as %S/Inputs/mips.ll -o %t/mips.bc
+ RUN: llvm-lib %t/mips.obj %t/mips.bc /out:%t/mips.lib
+ RUN: llvm-objdump -h %t/mips.lib | FileCheck %s --check-prefix=MIPS
+ MIPS: file format coff-mips
++
++RUN: llc -mtriple=thumbv7-windows-coff -filetype=obj -o %t/thumb.obj %S/Inputs/thumb.ll
++RUN: llvm-as %S/Inputs/thumb.ll -o %t/thumb.bc
++RUN: llvm-lib %t/thumb.obj %t/thumb.bc /out:%t/thumb.lib
++RUN: llvm-objdump -h %t/thumb.lib | FileCheck %s --check-prefix=THUMB
++THUMB: file format coff-arm

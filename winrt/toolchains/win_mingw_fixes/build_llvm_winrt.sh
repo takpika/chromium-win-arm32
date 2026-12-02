@@ -14,6 +14,10 @@
 #      target's own defaults (headers, ABI, language defaults) stay MinGW's.
 #    The build directory is kept ($BUILD) so a later change to clang rebuilds incrementally.
 #  - bin/clang-cl: the name Chromium's Windows toolchains run (the release has none).
+#  - bin/lld (lld-link is a link to it) rebuilt from the same source with llvm-lib-thumb-bitcode.patch,
+#    upstream llvm-project 61c483cc7f1e: `lld-link /lib` (the Windows toolchains' archiver, llvm-lib's code)
+#    gives thumbv7 bitcode (what -flto=thin emits for win-arm32) the ARMNT machine type instead of rejecting
+#    its triple.
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
 # Changes to clang/lld are added to this recipe only when a build step on this tree fails without them.
 set -eu
@@ -65,18 +69,21 @@ python3 -m pip install --quiet --require-hashes --target "$T/cmake" -r "$T/cmake
 CMAKE="$T/cmake/cmake/data/bin/cmake"
 "$CMAKE" --version | head -1
 L=$CACHE/llvm-project-23.1.2.src
-# The parts an llvm + clang build reads (llvm/CMakeLists.txt also requires libc's common utilities),
+# The parts an llvm + clang + lld build reads (llvm/CMakeLists.txt also requires libc's common utilities,
+# lld's Mach-O port libunwind's compact-unwind header),
 # extracted afresh on every run and patched, so the source is exactly tarball + patch (tar restores the
 # archive's mtimes, so an incremental build recompiles only what the patch touches).
 rm -rf "$L"
 tar --no-same-owner -xJf "$LLVM_TAR" -C "$CACHE" llvm-project-23.1.2.src/cmake llvm-project-23.1.2.src/llvm \
-  llvm-project-23.1.2.src/clang llvm-project-23.1.2.src/libc llvm-project-23.1.2.src/third-party
+  llvm-project-23.1.2.src/clang llvm-project-23.1.2.src/lld llvm-project-23.1.2.src/libc \
+  llvm-project-23.1.2.src/libunwind/include llvm-project-23.1.2.src/third-party
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/clang-cl-windows-gnu.patch"
+patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-lib-thumb-bitcode.patch"
 SR=$SRC/build/linux/debian_bullseye_$SYSROOT_ARCH-sysroot
 HF="--target=$A-linux-gnu --sysroot=$SR"
 mkdir -p "$BUILD"
 "$CMAKE" -G Ninja -S "$L/llvm" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_ASSERTIONS=OFF \
-  -DLLVM_ENABLE_PROJECTS=clang -DLLVM_TARGETS_TO_BUILD="ARM;AArch64;X86;NVPTX" \
+  -DLLVM_ENABLE_PROJECTS="clang;lld" -DLLVM_TARGETS_TO_BUILD="ARM;AArch64;X86;NVPTX" \
   -DLLVM_FORCE_VC_REVISION=$PIN -DLLVM_FORCE_VC_REPOSITORY=https://github.com/llvm/llvm-project.git \
   -DCMAKE_C_COMPILER="$OUT/bin/clang" -DCMAKE_CXX_COMPILER="$OUT/bin/clang++" \
   -DCMAKE_C_FLAGS="$HF" -DCMAKE_CXX_FLAGS="$HF" -DCMAKE_SYSROOT="$SR" \
@@ -87,7 +94,7 @@ mkdir -p "$BUILD"
   -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF \
   -DLLVM_EXTERNAL_PROJECTS=chrometools -DLLVM_EXTERNAL_CHROMETOOLS_SOURCE_DIR="$SRC/tools/clang" \
   -DCHROMIUM_TOOLS="plugins;blink_gc_plugin;raw_ptr_plugin" >/dev/null
-ninja -C "$BUILD" clang >/dev/null
+ninja -C "$BUILD" clang lld > "$T/ninja.log" 2>&1 || { tail -60 "$T/ninja.log" >&2; exit 1; }
 # The plugins are in it: a header class with four non-trivial private members and no declared
 # constructor gets find-bad-constructs' [chromium-style] error (all-public classes are skipped as aggregates).
 printf 'struct N { N(); ~N(); };\nclass Foo {\n public:\n  int x();\n private:\n  N a_, b_, c_, d_;\n};\n' > "$T/style.h"
@@ -120,4 +127,11 @@ cmp "$T/cc1.armv7-w64-windows-gnu" "$T/cc1.armv7-pc-windows-msvc"
 if "$BUILD/bin/clang-cl" --target=armv7-w64-windows-gnu --no-default-config /c "$T/cl.cc" -### 2>&1 | grep -q '"-std='; then
   echo "clang-cl implied a C++ standard without /std:" >&2; exit 1
 fi
+# lld-link /lib archives thumbv7 (win-arm32 ThinLTO) bitcode as ARMNT.
+printf 'int v = 1;\n' > "$T/v.c"
+"$BUILD/bin/clang" --target=armv7-w64-windows-gnu -flto=thin -c "$T/v.c" -o "$T/v.o"
+ln -sf "$BUILD/bin/lld" "$T/lld-link"
+"$T/lld-link" /lib /out:"$T/v.lib" "$T/v.o"
+"$T/lld-link" /lib /machine:arm /out:"$T/m.lib" "$T/v.o"
 cp "$BUILD/bin/clang-23" "$OUT/bin/clang-23"
+cp "$BUILD/bin/lld" "$OUT/bin/lld"
