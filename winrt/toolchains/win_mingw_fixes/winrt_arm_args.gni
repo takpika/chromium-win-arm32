@@ -17,3 +17,26 @@ clang_base_path = "/home/winrt/sdk/llvm-mingw-winrt"
 # same OS. (The x64-host default, the x86 ARM simulator, would generate A32 code; win-arm32 runs
 # Thumb-2 only.)
 v8_snapshot_toolchain = "//build/toolchain/linux:clang_arm"
+
+# The product: an official-style release build (is_official_build implies is_debug = false and a
+# non-component build), as the 108 port. Two official defaults cannot apply to Windows on ARM32:
+is_official_build = true
+
+# - PGO: official Windows builds optimize with Chrome's published profile for the target
+#   (chrome/build/*.pgo.txt: win32, win64, win-arm64, ...). There is no 32-bit ARM Windows profile, and
+#   build/config/compiler/pgo would hand this target the win32 (x86) one. No PGO.
+chrome_pgo_phase = 0
+
+# - Rust in ThinLTO: Rust compiles for thumbv7a-pc-windows-msvc (its only 32-bit ARM Windows target) while
+#   C/C++ compile for armv7-w64-windows-gnu; LTO cannot link bitcode of two target triples. Rust emits
+#   machine code instead (upstream's switch for this); the C/C++ ThinLTO of the official build stays.
+toolchain_supports_rust_thin_lto = false
+
+# Media codecs: Chromium with Google Chrome's media codec set (H.264, AAC and the other proprietary
+# codecs), the codec set of the release's "chrome" packaging.
+proprietary_codecs = true
+ffmpeg_branding = "Chrome"
+
+# Features run with their code defaults, not with upstream's field-trial testing configuration
+# (testing/variations/fieldtrial_testing_config.json), which a Chromium build otherwise applies.
+disable_fieldtrial_testing_config = true
