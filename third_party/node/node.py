@@ -19,7 +19,8 @@ def GetBinaryPath():
     darwin_name = 'node-darwin-x64'
   return os_path.join(os_path.dirname(__file__), *{
     'Darwin': (darwin_path, darwin_name, 'bin', 'node'),
-    'Linux': ('linux', 'node-linux-x64', 'bin', 'node'),
+    'Linux': ('linux', 'node-linux-arm64' if platform.machine() == 'aarch64'
+              else 'node-linux-x64', 'bin', 'node'),
     'Windows': ('win', 'node.exe'),
   }[platform.system()])
 
