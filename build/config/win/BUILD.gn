@@ -121,10 +121,14 @@ config("compiler") {
       # only for windows-msvc; Chromium builds without it everywhere (Windows
       # by that default, other platforms by -fno-strict-aliasing in
       # //build/config/compiler).
+      # -fms-extensions: Chromium's Windows code uses the Microsoft extensions
+      # (__int64, __declspec as a keyword, ...), which clang-cl enables by
+      # default only for windows-msvc.
       cflags += [
         "--target=armv7-w64-windows-gnu",
         "--no-default-config",
         "-fno-strict-aliasing",
+        "-fms-extensions",
       ]
     } else {
       assert(false, "unknown current_cpu " + current_cpu)
