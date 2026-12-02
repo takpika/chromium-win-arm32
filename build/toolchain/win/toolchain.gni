@@ -294,6 +294,18 @@ template("msvc_toolchain") {
           # building V8 for Windows on Arm systems with the MSVC toolchain.
           ml = "armasm64.exe"
         }
+      } else if (toolchain_args.current_cpu == "arm" && toolchain_is_clang) {
+        # win-arm32's assembly sources are GNU-syntax .S files (llvm-ml is a
+        # MASM assembler for x86/x64 only); clang-cl assembles them, as for
+        # arm64 above. --no-default-config as in build/config/win/BUILD.gn.
+        ml = "${cl_prefix}${_clang_bin_path}/clang-cl${_exe} --target=armv7-w64-windows-gnu --no-default-config"
+        if (host_os == "win") {
+          # Flip the slashes so that copy/paste of the command works.
+          ml = string_replace(ml, "/", "\\")
+        }
+        ml += " -c -o{{output}} $show_includes"
+        is_msvc_assembler = false
+        depsformat = "msvc"
       } else {
         if (toolchain_is_clang && !disable_llvm_ml) {
           prefix = rebase_path("$clang_base_path/bin", root_build_dir)
