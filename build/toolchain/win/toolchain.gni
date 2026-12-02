@@ -140,6 +140,23 @@ template("msvc_toolchain") {
       sys_include_flags = ""
     }
 
+    # rc.py preprocesses .rc files with clang-cl in MSVC mode; a toolchain
+    # whose compiler does not take the MSVC system headers (win-arm32) gives
+    # them to rc separately.
+    if (defined(invoker.rc_sys_include_flags)) {
+      rc_sys_include_flags = "${invoker.rc_sys_include_flags} "
+    } else {
+      rc_sys_include_flags = sys_include_flags
+    }
+
+    # rc.py's default preprocessor is third_party/llvm-build's clang-cl; a
+    # build with another compiler (clang_base_path) preprocesses with that one.
+    if (clang_base_path != default_clang_base_path) {
+      rc_preprocessor = "--clang-cl=${_clang_bin_path}/clang-cl${_exe} "
+    } else {
+      rc_preprocessor = ""
+    }
+
     if (host_os != "win" || (use_lld && defined(invoker.sys_lib_flags))) {
       linker_wrapper = ""
       sys_lib_flags = "${invoker.sys_lib_flags}"
@@ -270,7 +287,7 @@ template("msvc_toolchain") {
       } else {
         werror = ""
       }
-      command = "\"$python_path\" $_tool_wrapper_path rc-wrapper $env rc.exe /nologo $werror$sys_include_flags{{defines}} {{include_dirs}} /fo{{output}} {{source}}"
+      command = "\"$python_path\" $_tool_wrapper_path rc-wrapper $env rc.exe /nologo $werror$rc_preprocessor$rc_sys_include_flags{{defines}} {{include_dirs}} /fo{{output}} {{source}}"
       depsformat = "msvc"
       outputs = [ "$object_subdir/{{source_name_part}}.res" ]
       description = "RC {{output}}"
@@ -913,6 +930,7 @@ template("win_toolchains") {
     cl = "${_clang_bin_path}/clang-cl${_exe}"
 
     sys_include_flags = _sys_include_flags
+    rc_sys_include_flags = "${win_toolchain_data.include_flags_imsvc}"
     if (use_lld) {
       sys_lib_flags = "-libpath:$_clang_lib_dir " +
                       "${win_toolchain_data.libpath_lldlink_flags}"
@@ -953,6 +971,7 @@ template("win_toolchains") {
     cl = "${_clang_bin_path}/clang-cl${_exe}"
 
     sys_include_flags = _sys_include_flags
+    rc_sys_include_flags = "${win_toolchain_data.include_flags_imsvc}"
     if (use_lld) {
       sys_lib_flags = "-libpath:$_clang_lib_dir " +
                       "${win_toolchain_data.libpath_lldlink_flags}"
