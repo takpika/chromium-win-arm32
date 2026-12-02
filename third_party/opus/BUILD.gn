@@ -43,6 +43,16 @@ config("opus_private_config") {
       "/wd4305",  # Disable truncation warning in celt/pitch.c .
       "/wd4334",  # Disable 32-bit shift warning in src/opus_encoder.c .
     ]
+
+    if (current_cpu == "arm") {
+      # win-arm32 compiles in GNU mode (__GNUC__), where float_cast.h's
+      # fallback without lrint() #warns; the C runtime has lrint/lrintf, which
+      # every non-Windows build uses.
+      defines += [
+        "HAVE_LRINT",
+        "HAVE_LRINTF",
+      ]
+    }
   } else {
     defines += [
       "HAVE_LRINT",
