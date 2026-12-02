@@ -1,34 +1,123 @@
 #!/bin/sh
 # Installs the win-arm32 compiler at $OUT (clang_base_path of the product build, winrt_arm_args.gni):
 # llvm-mingw 20260922 (clang/lld 23.1.2, llvm-project 85ac5602), the release built for the build host's
-# CPU, pinned by sha256 (the digests GitHub lists for the release assets). Changes to clang/lld are
-# added to this recipe only when a build step on this tree fails without them.
+# CPU, pinned by sha256 (the digests GitHub lists for the release assets), with:
+#  - bin/clang-23 rebuilt from the same llvm-project revision (llvmorg-23.1.2 = 85ac5602, the release
+#    source tarball pinned by sha256) with
+#    - Chromium's clang plugins compiled in, as tools/clang/scripts/build.py builds Chromium's own clang
+#      (LLVM_EXTERNAL_PROJECTS=chrometools): build/config/clang/BUILD.gn enables find-bad-constructs,
+#      raw-ptr-plugin and unsafe-buffers with -Xclang -add-plugin, which only a clang with them built in
+#      accepts;
+#    - clang-cl-windows-gnu.patch: clang-cl translates the CL options Chromium passes (/O1, /O2, /Od,
+#      /Ob, /Oy-, /std:c++..., /Z7) for the windows-gnu triple as it does for windows-msvc; unpatched, the
+#      MinGW toolchain silently drops them (no optimization, the default C++ standard, DWARF). The
+#      target's own defaults (headers, ABI, language defaults) stay MinGW's.
+#    The build directory is kept ($BUILD) so a later change to clang rebuilds incrementally.
+#  - bin/clang-cl: the name Chromium's Windows toolchains run (the release has none).
+#  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
+# Changes to clang/lld are added to this recipe only when a build step on this tree fails without them.
 set -eu
 VER=20260922
+PIN=85ac560262434c9ccfc0c183ec22d4138ed647fb
 OUT=${OUT:-/home/winrt/sdk/llvm-mingw-winrt}
+CACHE=${CACHE:-/home/winrt/sdk/staging}
+BUILD=${BUILD:-/home/winrt/sdk/build/llvm-winrt}
 case $(uname -m) in
-  aarch64) A=aarch64 SHA=07d21263c56bfe9a713db6fdb3f7434bf4c121a005e40397d3b4c0170fb06769 ;;
-  x86_64)  A=x86_64  SHA=bb7bb7654b33d5aa8712acb837c963b2e0c56352560c76105270a3268c665c21 ;;
+  aarch64) A=aarch64 SHA=07d21263c56bfe9a713db6fdb3f7434bf4c121a005e40397d3b4c0170fb06769 SYSROOT_ARCH=arm64
+           CMAKE_SHA=42d9883b8958da285d53d5f69d40d9650c2d1bcf922d82b3ebdceb2b3a7d4521 ;;
+  x86_64)  A=x86_64  SHA=bb7bb7654b33d5aa8712acb837c963b2e0c56352560c76105270a3268c665c21 SYSROOT_ARCH=amd64
+           CMAKE_SHA=1c8b05df0602365da91ee6a3336fe57525b137706c4ab5675498f662ae1dbcec ;;
   *) echo "unsupported build host $(uname -m)" >&2; exit 1 ;;
 esac
+SRC=$(cd "$(dirname "$0")/../../.." && pwd)
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 curl -sfL -o "$T/llvm-mingw.tar.xz" \
   "https://github.com/mstorsjo/llvm-mingw/releases/download/$VER/llvm-mingw-$VER-ucrt-ubuntu-22.04-$A.tar.xz"
 echo "$SHA  $T/llvm-mingw.tar.xz" | sha256sum -c -
 rm -rf "$OUT"; mkdir -p "$OUT"
-tar -xf "$T/llvm-mingw.tar.xz" -C "$OUT" --strip-components=1
+tar --no-same-owner -xf "$T/llvm-mingw.tar.xz" -C "$OUT" --strip-components=1
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
 # toolchain's (the build host's CPU), the V8 snapshot toolchain's (32-bit ARM Linux, winrt_arm_args.gni) and
 # the x64 Windows helper toolchain's (MSVC target, Chromium's own Windows naming). Chromium's own clang
 # package (third_party/llvm-build: DEPS-pinned, fetched by the gclient hook of every checkout) carries these
 # target libraries; they are copied from there.
-SRC=$(cd "$(dirname "$0")/../../.." && pwd)
 R=$SRC/third_party/llvm-build/Release+Asserts/lib/clang/23/lib
 for f in $A-unknown-linux-gnu/libclang_rt.builtins.a armv7-unknown-linux-gnueabihf/libclang_rt.builtins.a \
          windows/clang_rt.builtins-x86_64.lib; do
   mkdir -p "$OUT/lib/clang/23/lib/$(dirname "$f")"
   cp "$R/$f" "$OUT/lib/clang/23/lib/$f"
 done
-"$OUT/bin/clang" --version | head -1
+"$OUT/bin/clang" --version | grep -q "$PIN"
+ln -sf clang-23 "$OUT/bin/clang-cl"
+
+# clang with Chromium's plugins: llvm-project 23.1.2 source, built by the llvm-mingw clang just installed for
+# this Linux host against Chromium's DEPS-pinned Debian sysroot of the host's CPU, with cmake from PyPI (pinned).
+LLVM_SHA=c98bbef08a2b4c2613cd50e9aa9ae7b69b1fe6c16b2c40373bc0ab6116fdf78a
+LLVM_TAR=$CACHE/llvm-project-23.1.2.src.tar.xz
+mkdir -p "$CACHE"
+echo "$LLVM_SHA  $LLVM_TAR" | sha256sum -c - >/dev/null 2>&1 || curl -sfL -o "$LLVM_TAR" \
+  https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.2/llvm-project-23.1.2.src.tar.xz
+echo "$LLVM_SHA  $LLVM_TAR" | sha256sum -c -
+printf 'cmake==3.31.6 --hash=sha256:%s\n' "$CMAKE_SHA" > "$T/cmake-req.txt"
+python3 -m pip install --quiet --require-hashes --target "$T/cmake" -r "$T/cmake-req.txt"
+CMAKE="$T/cmake/cmake/data/bin/cmake"
+"$CMAKE" --version | head -1
+L=$CACHE/llvm-project-23.1.2.src
+# The parts an llvm + clang build reads (llvm/CMakeLists.txt also requires libc's common utilities),
+# extracted afresh on every run and patched, so the source is exactly tarball + patch (tar restores the
+# archive's mtimes, so an incremental build recompiles only what the patch touches).
+rm -rf "$L"
+tar --no-same-owner -xJf "$LLVM_TAR" -C "$CACHE" llvm-project-23.1.2.src/cmake llvm-project-23.1.2.src/llvm \
+  llvm-project-23.1.2.src/clang llvm-project-23.1.2.src/libc llvm-project-23.1.2.src/third-party
+patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/clang-cl-windows-gnu.patch"
+SR=$SRC/build/linux/debian_bullseye_$SYSROOT_ARCH-sysroot
+HF="--target=$A-linux-gnu --sysroot=$SR"
+mkdir -p "$BUILD"
+"$CMAKE" -G Ninja -S "$L/llvm" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_ASSERTIONS=OFF \
+  -DLLVM_ENABLE_PROJECTS=clang -DLLVM_TARGETS_TO_BUILD="ARM;AArch64;X86;NVPTX" \
+  -DLLVM_FORCE_VC_REVISION=$PIN -DLLVM_FORCE_VC_REPOSITORY=https://github.com/llvm/llvm-project.git \
+  -DCMAKE_C_COMPILER="$OUT/bin/clang" -DCMAKE_CXX_COMPILER="$OUT/bin/clang++" \
+  -DCMAKE_C_FLAGS="$HF" -DCMAKE_CXX_FLAGS="$HF" -DCMAKE_SYSROOT="$SR" \
+  -DCMAKE_EXE_LINKER_FLAGS="$HF -fuse-ld=lld" \
+  -DCMAKE_SHARED_LINKER_FLAGS="$HF -fuse-ld=lld" -DCMAKE_MODULE_LINKER_FLAGS="$HF -fuse-ld=lld" \
+  -DLLVM_HOST_TRIPLE=$A-unknown-linux-gnu -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF \
+  -DLLVM_ENABLE_LIBXML2=OFF -DLLVM_ENABLE_TERMINFO=OFF -DLLVM_ENABLE_LIBEDIT=OFF -DLLVM_ENABLE_BINDINGS=OFF \
+  -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF \
+  -DLLVM_EXTERNAL_PROJECTS=chrometools -DLLVM_EXTERNAL_CHROMETOOLS_SOURCE_DIR="$SRC/tools/clang" \
+  -DCHROMIUM_TOOLS="plugins;blink_gc_plugin;raw_ptr_plugin" >/dev/null
+ninja -C "$BUILD" clang >/dev/null
+# The plugins are in it: a header class with four non-trivial private members and no declared
+# constructor gets find-bad-constructs' [chromium-style] error (all-public classes are skipped as aggregates).
+printf 'struct N { N(); ~N(); };\nclass Foo {\n public:\n  int x();\n private:\n  N a_, b_, c_, d_;\n};\n' > "$T/style.h"
+printf '#include "style.h"\n' > "$T/style.cc"
+if "$BUILD/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only -Werror -Xclang -add-plugin \
+     -Xclang find-bad-constructs "$T/style.cc" > "$T/style.log" 2>&1; then
+  echo "find-bad-constructs reported nothing" >&2; exit 1
+fi
+grep "\[chromium-style\]" "$T/style.log"
+for p in raw-ptr-plugin unsafe-buffers blink-gc-plugin; do
+  printf 'int x;\n' > "$T/p.cc"
+  "$BUILD/bin/clang" -fsyntax-only -Xclang -add-plugin -Xclang $p "$T/p.cc"
+done
+# clang-cl translates Chromium's CL options for the windows-gnu triple as for windows-msvc: the cc1 options
+# those options select (optimization, vectorization, C++ standard, CodeView, frame pointer, RTTI data) are
+# the same for both triples (the flags are build/config's for an optimized C++ object with symbols;
+# --no-default-config as build/config/win/BUILD.gn passes it).
+ln -sf clang-23 "$BUILD/bin/clang-cl"
+printf 'int f() { return 1; }\n' > "$T/cl.cc"
+for t in armv7-w64-windows-gnu armv7-pc-windows-msvc; do
+  "$BUILD/bin/clang-cl" --target=$t --no-default-config /O2 /Oy- /Ob2 /Gw /Gy /GR- /Z7 /std:c++23preview \
+    /c "$T/cl.cc" -### 2>&1 | tr ' ' '\n' | grep -E '^"-(O[0-3sz]|std=|vectorize|gcodeview|mframe-pointer|fno-rtti)' \
+    | sort > "$T/cc1.$t"
+done
+cat "$T/cc1.armv7-w64-windows-gnu"
+grep -q '"-O3"' "$T/cc1.armv7-w64-windows-gnu"
+grep -q '"-std=c++23"' "$T/cc1.armv7-w64-windows-gnu"
+cmp "$T/cc1.armv7-w64-windows-gnu" "$T/cc1.armv7-pc-windows-msvc"
+# Without /std: the windows-gnu target keeps its own default standard (no MSVC default is implied).
+if "$BUILD/bin/clang-cl" --target=armv7-w64-windows-gnu --no-default-config /c "$T/cl.cc" -### 2>&1 | grep -q '"-std='; then
+  echo "clang-cl implied a C++ standard without /std:" >&2; exit 1
+fi
+cp "$BUILD/bin/clang-23" "$OUT/bin/clang-23"

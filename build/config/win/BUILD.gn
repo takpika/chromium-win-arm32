@@ -113,7 +113,19 @@ config("compiler") {
     } else if (current_cpu == "arm64") {
       cflags += [ "--target=aarch64-pc-windows" ]
     } else if (current_cpu == "arm") {
-      cflags += [ "--target=armv7-w64-windows-gnu" ]
+      # --no-default-config: llvm-mingw's <triple>.cfg holds its GCC-driver
+      # defaults (-rtlib, -unwindlib, -stdlib, -fuse-ld), which clang-cl reports
+      # as unknown options (an error with /WX); this build gives every option
+      # itself, as for the other Windows targets.
+      # -fno-strict-aliasing: clang-cl turns type-based alias analysis off
+      # only for windows-msvc; Chromium builds without it everywhere (Windows
+      # by that default, other platforms by -fno-strict-aliasing in
+      # //build/config/compiler).
+      cflags += [
+        "--target=armv7-w64-windows-gnu",
+        "--no-default-config",
+        "-fno-strict-aliasing",
+      ]
     } else {
       assert(false, "unknown current_cpu " + current_cpu)
     }
