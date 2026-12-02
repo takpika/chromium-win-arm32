@@ -80,6 +80,29 @@ struct PA_CHROME_SRWLOCK {
 
 // Define some macros needed when prototyping Windows functions.
 
+#if defined(__MINGW32__)
+// The mingw-w64 headers define these macros with other spellings (and WINAPI
+// empty on ARM), each under #ifndef, and declare ReleaseSRWLockExclusive
+// without WINBASEAPI (synchapi.h); match them so that windows.h and this file
+// agree in either include order.
+#ifndef DECLSPEC_IMPORT
+#define DECLSPEC_IMPORT __declspec (dllimport)
+#endif
+#ifndef WINBASEAPI
+#define WINBASEAPI DECLSPEC_IMPORT
+#endif
+#ifndef WINAPI
+#if defined(_ARM_)
+#define WINAPI
+#else
+#define WINAPI __stdcall
+#endif
+#endif
+
+// Needed for LockImpl.
+_Releases_exclusive_lock_(*SRWLock) VOID WINAPI
+    ReleaseSRWLockExclusive(_Inout_ PSRWLOCK SRWLock);
+#else
 #define DECLSPEC_IMPORT __declspec(dllimport)
 #define WINBASEAPI DECLSPEC_IMPORT
 #define WINAPI __stdcall
@@ -87,6 +110,7 @@ struct PA_CHROME_SRWLOCK {
 // Needed for LockImpl.
 WINBASEAPI _Releases_exclusive_lock_(*SRWLock) VOID WINAPI
     ReleaseSRWLockExclusive(_Inout_ PSRWLOCK SRWLock);
+#endif  // defined(__MINGW32__)
 WINBASEAPI BOOLEAN WINAPI TryAcquireSRWLockExclusive(_Inout_ PSRWLOCK SRWLock);
 
 // Needed for thread_local_storage.h
