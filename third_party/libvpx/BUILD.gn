@@ -317,7 +317,21 @@ if (current_cpu == "arm" || current_cpu == "arm64" || current_cpu == "arm64e") {
       configs -= [ "//build/config/compiler:compiler_arm_fpu" ]
       cflags = [ "-mfpu=neon" ]
     }
-    if (cpu_arch_full == "arm-neon") {
+    if (cpu_arch_full == "arm-neon" && is_win) {
+      # Windows on ARM runs Thumb-2 only, so libvpx's ARM-state (A32) NEON
+      # assembly cannot be used there; its NEON intrinsics replace it, as
+      # libvpx's own --disable-neon-asm build does (source/config/win/arm-neon
+      # is generated with --disable-neon-asm, HAVE_NEON_ASM 0).
+      sources = libvpx_srcs_arm_neon_neon - [ "//third_party/libvpx/source/libvpx/vpx_dsp/arm/vpx_convolve8_neon_asm.c" ] + [
+                  "//third_party/libvpx/source/libvpx/vpx_dsp/arm/idct4x4_1_add_neon.c",
+                  "//third_party/libvpx/source/libvpx/vpx_dsp/arm/idct4x4_add_neon.c",
+                  "//third_party/libvpx/source/libvpx/vpx_dsp/arm/loopfilter_neon.c",
+                  "//third_party/libvpx/source/libvpx/vpx_dsp/arm/vpx_convolve8_neon.c",
+                  "//third_party/libvpx/source/libvpx/vpx_dsp/arm/vpx_convolve_avg_neon.c",
+                  "//third_party/libvpx/source/libvpx/vpx_dsp/arm/vpx_convolve_copy_neon.c",
+                ]
+      deps = [ ":libvpx_arm_neon_headers" ]
+    } else if (cpu_arch_full == "arm-neon") {
       sources = libvpx_srcs_arm_neon_neon
       deps = [ ":libvpx_arm_neon_headers" ]
     } else if (cpu_arch_full == "arm-neon-highbd") {
@@ -406,7 +420,11 @@ if (current_cpu == "arm64" || current_cpu == "arm64e") {
 }
 
 if (current_cpu == "arm") {
-  if (cpu_arch_full == "arm-neon-highbd") {
+  if (is_win) {
+    # The NEON intrinsics replace the A32 assembly on Windows (see
+    # libvpx_intrinsics_neon).
+    arm_assembly_sources = []
+  } else if (cpu_arch_full == "arm-neon-highbd") {
     # TODO(thakis): ChromeOS no longer ships a 32-bit arm build, remove this.
     arm_assembly_sources = libvpx_srcs_arm_neon_highbd_assembly
   } else {
