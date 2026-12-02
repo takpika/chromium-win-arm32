@@ -1,8 +1,8 @@
 #!/bin/sh
 # Installs the win-arm32 compiler at $OUT (clang_base_path of the product build, winrt_arm_args.gni):
-# llvm-mingw 20260922 (clang/lld 23.1.2, llvm-project 85ac5602), the release built for the build host's
-# CPU, pinned by sha256 (the digests GitHub lists for the release assets), with:
-#  - bin/clang-23 rebuilt from the same llvm-project revision (llvmorg-23.1.2 = 85ac5602, the release
+# llvm-mingw 20261104 (clang/lld 23.1.5, llvm-project 392dfff9; mingw-w64 headers and CRT at ee9bd876), the
+# release built for the build host's CPU, pinned by sha256 (the digests GitHub lists for the release assets), with:
+#  - bin/clang-23 rebuilt from the same llvm-project revision (llvmorg-23.1.5 = 392dfff9, the release
 #    source tarball pinned by sha256) with
 #    - Chromium's clang plugins compiled in, as tools/clang/scripts/build.py builds Chromium's own clang
 #      (LLVM_EXTERNAL_PROJECTS=chrometools): build/config/clang/BUILD.gn enables find-bad-constructs,
@@ -12,7 +12,8 @@
 #      /Ob, /Oy-, /std:c++..., /Z7) for the windows-gnu triple as it does for windows-msvc; unpatched, the
 #      MinGW toolchain silently drops them (no optimization, the default C++ standard, DWARF). The
 #      target's own defaults (headers, ABI, language defaults) stay MinGW's.
-#    The build directory is kept ($BUILD) so a later change to clang rebuilds incrementally.
+#    The build directory is kept ($BUILD, one per llvm-project revision: cmake refuses a cache made from another
+#    source tree) so a later change to clang rebuilds incrementally.
 #  - bin/clang-cl: the name Chromium's Windows toolchains run (the release has none).
 #  - bin/lld (lld-link is a link to it) rebuilt from the same source with llvm-lib-thumb-bitcode.patch,
 #    upstream llvm-project 61c483cc7f1e: `lld-link /lib` (the Windows toolchains' archiver, llvm-lib's code)
@@ -21,15 +22,15 @@
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
 # Changes to clang/lld are added to this recipe only when a build step on this tree fails without them.
 set -eu
-VER=20260922
-PIN=85ac560262434c9ccfc0c183ec22d4138ed647fb
+VER=20261104
+PIN=392dfff97d29b59d77e5cac6d4b6ef2585fe7117
 OUT=${OUT:-/home/winrt/sdk/llvm-mingw-winrt}
 CACHE=${CACHE:-/home/winrt/sdk/staging}
-BUILD=${BUILD:-/home/winrt/sdk/build/llvm-winrt}
+BUILD=${BUILD:-/home/winrt/sdk/build/llvm-winrt-$PIN}
 case $(uname -m) in
-  aarch64) A=aarch64 SHA=07d21263c56bfe9a713db6fdb3f7434bf4c121a005e40397d3b4c0170fb06769 SYSROOT_ARCH=arm64
+  aarch64) A=aarch64 SHA=595e95bdffabfc62559fe26e30bdfbccf277cbaed4902793555015ee47306b94 SYSROOT_ARCH=arm64
            CMAKE_SHA=42d9883b8958da285d53d5f69d40d9650c2d1bcf922d82b3ebdceb2b3a7d4521 ;;
-  x86_64)  A=x86_64  SHA=bb7bb7654b33d5aa8712acb837c963b2e0c56352560c76105270a3268c665c21 SYSROOT_ARCH=amd64
+  x86_64)  A=x86_64  SHA=919380403de87dca3c581c2053230cd298af5e891286628ba0613b7fed370926 SYSROOT_ARCH=amd64
            CMAKE_SHA=1c8b05df0602365da91ee6a3336fe57525b137706c4ab5675498f662ae1dbcec ;;
   *) echo "unsupported build host $(uname -m)" >&2; exit 1 ;;
 esac
@@ -56,27 +57,27 @@ done
 "$OUT/bin/clang" --version | grep -q "$PIN"
 ln -sf clang-23 "$OUT/bin/clang-cl"
 
-# clang with Chromium's plugins: llvm-project 23.1.2 source, built by the llvm-mingw clang just installed for
+# clang with Chromium's plugins: llvm-project 23.1.5 source, built by the llvm-mingw clang just installed for
 # this Linux host against Chromium's DEPS-pinned Debian sysroot of the host's CPU, with cmake from PyPI (pinned).
-LLVM_SHA=c98bbef08a2b4c2613cd50e9aa9ae7b69b1fe6c16b2c40373bc0ab6116fdf78a
-LLVM_TAR=$CACHE/llvm-project-23.1.2.src.tar.xz
+LLVM_SHA=fb50b1eac93ddeb3aa8dab4cfe324dff74f4a9c2bdee6160c9e36188f8d06a6e
+LLVM_TAR=$CACHE/llvm-project-23.1.5.src.tar.xz
 mkdir -p "$CACHE"
 echo "$LLVM_SHA  $LLVM_TAR" | sha256sum -c - >/dev/null 2>&1 || curl -sfL -o "$LLVM_TAR" \
-  https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.2/llvm-project-23.1.2.src.tar.xz
+  https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/llvm-project-23.1.5.src.tar.xz
 echo "$LLVM_SHA  $LLVM_TAR" | sha256sum -c -
 printf 'cmake==3.31.6 --hash=sha256:%s\n' "$CMAKE_SHA" > "$T/cmake-req.txt"
 python3 -m pip install --quiet --require-hashes --target "$T/cmake" -r "$T/cmake-req.txt"
 CMAKE="$T/cmake/cmake/data/bin/cmake"
 "$CMAKE" --version | head -1
-L=$CACHE/llvm-project-23.1.2.src
+L=$CACHE/llvm-project-23.1.5.src
 # The parts an llvm + clang + lld build reads (llvm/CMakeLists.txt also requires libc's common utilities,
 # lld's Mach-O port libunwind's compact-unwind header),
 # extracted afresh on every run and patched, so the source is exactly tarball + patch (tar restores the
 # archive's mtimes, so an incremental build recompiles only what the patch touches).
 rm -rf "$L"
-tar --no-same-owner -xJf "$LLVM_TAR" -C "$CACHE" llvm-project-23.1.2.src/cmake llvm-project-23.1.2.src/llvm \
-  llvm-project-23.1.2.src/clang llvm-project-23.1.2.src/lld llvm-project-23.1.2.src/libc \
-  llvm-project-23.1.2.src/libunwind/include llvm-project-23.1.2.src/third-party
+tar --no-same-owner -xJf "$LLVM_TAR" -C "$CACHE" llvm-project-23.1.5.src/cmake llvm-project-23.1.5.src/llvm \
+  llvm-project-23.1.5.src/clang llvm-project-23.1.5.src/lld llvm-project-23.1.5.src/libc \
+  llvm-project-23.1.5.src/libunwind/include llvm-project-23.1.5.src/third-party
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/clang-cl-windows-gnu.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-lib-thumb-bitcode.patch"
 SR=$SRC/build/linux/debian_bullseye_$SYSROOT_ARCH-sysroot
