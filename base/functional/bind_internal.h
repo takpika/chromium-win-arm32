@@ -678,7 +678,7 @@ template <typename R, typename... Args, typename... BoundArgs>
 struct DecayedFunctorTraits<R (*)(Args...) noexcept, BoundArgs...>
     : DecayedFunctorTraits<R (*)(Args...), BoundArgs...> {};
 
-#if BUILDFLAG(IS_WIN) && !defined(ARCH_CPU_64_BITS)
+#if BUILDFLAG(IS_WIN) && defined(ARCH_CPU_X86)
 
 // `__stdcall` and `__fastcall` functions.
 #define BIND_INTERNAL_DECAYED_FUNCTOR_TRAITS_WITH_CONV_AND_QUALS(conv, quals) \
@@ -692,7 +692,7 @@ BIND_INTERNAL_DECAYED_FUNCTOR_TRAITS_WITH_CONV_AND_QUALS(__fastcall, );
 BIND_INTERNAL_DECAYED_FUNCTOR_TRAITS_WITH_CONV_AND_QUALS(__fastcall, noexcept);
 
 #undef BIND_INTERNAL_DECAYED_FUNCTOR_TRAITS_WITH_CONV_AND_QUALS
-#endif  // BUILDFLAG(IS_WIN) && !defined(ARCH_CPU_64_BITS)
+#endif  // BUILDFLAG(IS_WIN) && defined(ARCH_CPU_X86)
 
 #if __OBJC__ && HAS_FEATURE(objc_arc)
 
@@ -764,7 +764,7 @@ BIND_INTERNAL_DECAYED_FUNCTOR_TRAITS_WITH_CONST_AND_QUALS(const, noexcept);
 
 #undef BIND_INTERNAL_DECAYED_FUNCTOR_TRAITS_WITH_CONST_AND_QUALS
 
-#if BUILDFLAG(IS_WIN) && !defined(ARCH_CPU_64_BITS)
+#if BUILDFLAG(IS_WIN) && defined(ARCH_CPU_X86)
 
 // `__stdcall` methods.
 #define BIND_INTERNAL_DECAYED_FUNCTOR_TRAITS_STDCALL_WITH_QUALS(quals)  \
@@ -782,7 +782,7 @@ BIND_INTERNAL_DECAYED_FUNCTOR_TRAITS_STDCALL_WITH_QUALS(const noexcept);
 
 #undef BIND_INTERNAL_DECAYED_FUNCTOR_TRAITS_STDCALL_WITH_QUALS
 
-#endif  // BUILDFLAG(IS_WIN) && !defined(ARCH_CPU_64_BITS)
+#endif  // BUILDFLAG(IS_WIN) && defined(ARCH_CPU_X86)
 
 // `IgnoreResult`s.
 template <typename T, typename... BoundArgs>
