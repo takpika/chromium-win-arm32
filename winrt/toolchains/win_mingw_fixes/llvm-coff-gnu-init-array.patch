@@ -1,0 +1,153 @@
+For llvm-project 23.1.5. A *-windows-gnu object keeps its static constructors and destructors in .ctors/.dtors,
+which only MinGW's startup code (__main) runs; win-arm32 images link Microsoft's static CRT, whose startup runs
+the .CRT$XC*/.CRT$XT* tables instead. With this patch -fuse-init-array (UseInitArray) selects those tables for
+windows-gnu as they are always selected for windows-msvc/itanium:
+ - TargetLoweringObjectFileCOFF: .CRT$XCU/.CRT$XTX and the priority sections for windows-gnu when UseInitArray;
+ - clang's MinGW toolchain no longer forces -fno-use-init-array when -fuse-init-array is given (default unchanged);
+ - tests: ARM/Windows/structors.ll, MC/COFF/global_ctors_dtors.ll and X86/pr24374.ll state the mode they test
+   (llc's default is UseInitArray), clang/test/Driver/mingw.cpp checks -fuse-init-array is passed through.
+Re-derived from the 108 port's llvm_mingw_crt_init_array.patch without its X86ISelDAGToDAG/__main hunk (only x86
+MinGW objects call __main, and this build has none: its x64 helper toolchain compiles for windows-msvc).
+--- a/clang/lib/Driver/ToolChains/MinGW.cpp
++++ b/clang/lib/Driver/ToolChains/MinGW.cpp
+@@ -805,7 +805,11 @@
+                                 options::OPT_fno_sized_deallocation))
+     CC1Args.push_back("-fno-sized-deallocation");
+ 
+-  CC1Args.push_back("-fno-use-init-array");
++  // MinGW's CRT runs .ctors; -fuse-init-array selects the Microsoft C
++  // runtime's initializer tables (.CRT$XCU) for images using that CRT.
++  if (!DriverArgs.hasFlag(options::OPT_fuse_init_array,
++                          options::OPT_fno_use_init_array, false))
++    CC1Args.push_back("-fno-use-init-array");
+ 
+   for (auto Opt : {options::OPT_mthreads, options::OPT_mwindows,
+                    options::OPT_mconsole, options::OPT_mdll}) {
+--- a/clang/test/Driver/mingw.cpp
++++ b/clang/test/Driver/mingw.cpp
+@@ -80,6 +80,8 @@
+ 
+ // RUN: %clang --target=i686-windows-gnu -### %s 2>&1 | FileCheck -check-prefix=CHECK_NO_INIT_ARRAY %s
+ // CHECK_NO_INIT_ARRAY: "-fno-use-init-array"
++// RUN: %clang --target=armv7-windows-gnu -fuse-init-array -### %s 2>&1 | FileCheck -check-prefix=CHECK_INIT_ARRAY %s
++// CHECK_INIT_ARRAY-NOT: "-fno-use-init-array"
+ 
+ // RUN: %clang --target=arm64ec-windows-gnu -### -o /dev/null %s 2>&1 \
+ // RUN:   | FileCheck %s --check-prefix CHECK_MINGW_EC_LINK
+--- a/llvm/include/llvm/CodeGen/TargetLoweringObjectFileImpl.h
++++ b/llvm/include/llvm/CodeGen/TargetLoweringObjectFileImpl.h
+@@ -184,6 +184,9 @@
+ class LLVM_ABI TargetLoweringObjectFileCOFF : public TargetLoweringObjectFile {
+   mutable unsigned NextUniqueID = 0;
+   const TargetMachine *TM = nullptr;
++  /// Static constructors/destructors go to .CRT$XC*/.CRT$XT* (run by the
++  /// Microsoft C runtime) instead of .ctors/.dtors (run by MinGW's __main).
++  bool UseCRTStructorSections = false;
+ 
+ public:
+   ~TargetLoweringObjectFileCOFF() override = default;
+--- a/llvm/lib/CodeGen/TargetLoweringObjectFileImpl.cpp
++++ b/llvm/lib/CodeGen/TargetLoweringObjectFileImpl.cpp
+@@ -2019,7 +2019,14 @@
+   TargetLoweringObjectFile::Initialize(Ctx, TM);
+   this->TM = &TM;
+   const Triple &T = TM.getTargetTriple();
+-  if (T.isWindowsMSVCEnvironment() || T.isWindowsItaniumEnvironment()) {
++  // MinGW normally uses .ctors/.dtors, run by its CRT's __main; with
++  // UseInitArray (clang -fuse-init-array) a *-windows-gnu object uses the
++  // Microsoft C runtime's initializer tables instead, for images whose startup
++  // code is the Microsoft CRT's (e.g. linked against its static CRT).
++  UseCRTStructorSections =
++      T.isWindowsMSVCEnvironment() || T.isWindowsItaniumEnvironment() ||
++      (T.isWindowsGNUEnvironment() && TM.Options.UseInitArray);
++  if (UseCRTStructorSections) {
+     StaticCtorSection =
+         Ctx.getCOFFSection(".CRT$XCU", COFF::IMAGE_SCN_CNT_INITIALIZED_DATA |
+                                            COFF::IMAGE_SCN_MEM_READ);
+@@ -2037,11 +2044,12 @@
+ }
+ 
+ static MCSectionCOFF *getCOFFStaticStructorSection(MCContext &Ctx,
+-                                                   const Triple &T, bool IsCtor,
++                                                   bool UseCRTSections,
++                                                   bool IsCtor,
+                                                    unsigned Priority,
+                                                    const MCSymbol *KeySym,
+                                                    MCSectionCOFF *Default) {
+-  if (T.isWindowsMSVCEnvironment() || T.isWindowsItaniumEnvironment()) {
++  if (UseCRTSections) {
+     // If the priority is the default, use .CRT$XCU, possibly associative.
+     if (Priority == 65535)
+       return Ctx.getAssociativeCOFFSection(Default, KeySym, 0);
+@@ -2088,14 +2096,14 @@
+ MCSection *TargetLoweringObjectFileCOFF::getStaticCtorSection(
+     unsigned Priority, const MCSymbol *KeySym) const {
+   return getCOFFStaticStructorSection(
+-      getContext(), getContext().getTargetTriple(), true, Priority, KeySym,
++      getContext(), UseCRTStructorSections, true, Priority, KeySym,
+       static_cast<MCSectionCOFF *>(StaticCtorSection));
+ }
+ 
+ MCSection *TargetLoweringObjectFileCOFF::getStaticDtorSection(
+     unsigned Priority, const MCSymbol *KeySym) const {
+   return getCOFFStaticStructorSection(
+-      getContext(), getContext().getTargetTriple(), false, Priority, KeySym,
++      getContext(), UseCRTStructorSections, false, Priority, KeySym,
+       static_cast<MCSectionCOFF *>(StaticDtorSection));
+ }
+ 
+--- a/llvm/test/CodeGen/ARM/Windows/structors.ll
++++ b/llvm/test/CodeGen/ARM/Windows/structors.ll
+@@ -1,9 +1,12 @@
+ ; RUN: llc -mtriple thumbv7-windows-itanium -o - %s \
+ ; RUN:   | FileCheck %s -check-prefix CHECK-WIN
+ 
+-; RUN: llc -mtriple thumbv7-windows-gnu -o - %s \
++; RUN: llc -mtriple thumbv7-windows-gnu -use-ctors -o - %s \
+ ; RUN:   | FileCheck %s -check-prefix CHECK-GNU
+ 
++; RUN: llc -mtriple thumbv7-windows-gnu -use-ctors=false -o - %s \
++; RUN:   | FileCheck %s -check-prefix CHECK-WIN
++
+ @llvm.global_ctors = appending global [1 x { i32, ptr, ptr }] [{ i32, ptr, ptr } { i32 65535, ptr @function, ptr null }]
+ 
+ define arm_aapcs_vfpcc void @function() {
+--- a/llvm/test/CodeGen/X86/pr24374.ll
++++ b/llvm/test/CodeGen/X86/pr24374.ll
+@@ -1,4 +1,4 @@
+-; RUN: llc < %s | FileCheck %s
++; RUN: llc -use-ctors < %s | FileCheck %s
+ target datalayout = "e-m:w-i64:64-f80:128-n8:16:32:64-S128"
+ target triple = "x86_64-w64-windows-gnu"
+ 
+--- a/llvm/test/MC/COFF/global_ctors_dtors.ll
++++ b/llvm/test/MC/COFF/global_ctors_dtors.ll
+@@ -2,8 +2,11 @@
+ ; target. Mingw uses .ctors, whereas MSVC uses .CRT$XC*.
+ ; RUN: llc < %s -mtriple i686-pc-win32 | FileCheck %s --check-prefix WIN32
+ ; RUN: llc < %s -mtriple x86_64-pc-win32 | FileCheck %s --check-prefix WIN32
+-; RUN: llc < %s -mtriple i686-pc-mingw32 | FileCheck %s --check-prefix MINGW32
+-; RUN: llc < %s -mtriple x86_64-pc-mingw32 | FileCheck %s --check-prefix MINGW32
++; RUN: llc < %s -mtriple i686-pc-mingw32 -use-ctors | FileCheck %s --check-prefix MINGW32
++; RUN: llc < %s -mtriple x86_64-pc-mingw32 -use-ctors | FileCheck %s --check-prefix MINGW32
++; With init arrays (clang -fuse-init-array) MinGW objects use the MSVC CRT's tables.
++; RUN: llc < %s -mtriple i686-pc-mingw32 -use-ctors=false | FileCheck %s --check-prefix WIN32
++; RUN: llc < %s -mtriple x86_64-pc-mingw32 -use-ctors=false | FileCheck %s --check-prefix WIN32
+ 
+ @.str = private unnamed_addr constant [13 x i8] c"constructing\00", align 1
+ @.str2 = private unnamed_addr constant [12 x i8] c"destructing\00", align 1
+@@ -56,10 +59,11 @@
+ ; WIN32-NOT: c_global_ctor
+ ; WIN32: .section .CRT$XTX,"dr"
+ ; WIN32: a_global_dtor
+-; MINGW32: .section .ctors,"dw"
+-; MINGW32: a_global_ctor
++; .ctors are emitted in reverse order (MinGW's CRT runs them from the end).
+ ; MINGW32: .section .ctors,"dw",associative,{{_?}}b,unique,0
+ ; MINGW32: b_global_ctor
++; MINGW32: .section .ctors,"dw",unique,0
++; MINGW32: a_global_ctor
+ ; MINGW32-NOT: c_global_ctor
+-; MINGW32: .section .dtors,"dw"
++; MINGW32: .section .dtors,"dw",unique,0
+ ; MINGW32: a_global_dtor

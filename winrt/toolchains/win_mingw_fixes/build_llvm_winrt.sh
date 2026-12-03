@@ -19,6 +19,9 @@
 #    upstream llvm-project 61c483cc7f1e: `lld-link /lib` (the Windows toolchains' archiver, llvm-lib's code)
 #    gives thumbv7 bitcode (what -flto=thin emits for win-arm32) the ARMNT machine type instead of rejecting
 #    its triple.
+#  - both rebuilt with llvm-coff-gnu-init-array.patch: -fuse-init-array puts a windows-gnu object's static
+#    constructors in the Microsoft C runtime's .CRT$XCU table (run by the static CRT the images link) instead
+#    of MinGW's .ctors; lld's ThinLTO code generation (UseInitArray by default) then does the same.
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
 # Changes to clang/lld are added to this recipe only when a build step on this tree fails without them.
 set -eu
@@ -80,6 +83,7 @@ tar --no-same-owner -xJf "$LLVM_TAR" -C "$CACHE" llvm-project-23.1.5.src/cmake l
   llvm-project-23.1.5.src/libunwind/include llvm-project-23.1.5.src/third-party
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/clang-cl-windows-gnu.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-lib-thumb-bitcode.patch"
+patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-coff-gnu-init-array.patch"
 SR=$SRC/build/linux/debian_bullseye_$SYSROOT_ARCH-sysroot
 HF="--target=$A-linux-gnu --sysroot=$SR"
 mkdir -p "$BUILD"
@@ -134,5 +138,13 @@ printf 'int v = 1;\n' > "$T/v.c"
 ln -sf "$BUILD/bin/lld" "$T/lld-link"
 "$T/lld-link" /lib /out:"$T/v.lib" "$T/v.o"
 "$T/lld-link" /lib /machine:arm /out:"$T/m.lib" "$T/v.o"
+# A dynamic initializer goes to .CRT$XCU with -fuse-init-array and to .ctors without it (the default).
+printf 'int f();\nint g = f();\n' > "$T/ctor.cc"
+for u in /clang:-fuse-init-array ""; do
+  "$BUILD/bin/clang-cl" --target=armv7-w64-windows-gnu --no-default-config /c $u "$T/ctor.cc" /Fo"$T/ctor.obj"
+  "$OUT/bin/llvm-objdump" -h "$T/ctor.obj" | awk '{print $2}' | grep -E '^(\.CRT\$XCU|\.ctors)$' > "$T/ctor.sec"
+  cat "$T/ctor.sec"
+  if [ -n "$u" ]; then grep -qx '.CRT$XCU' "$T/ctor.sec"; else grep -qx '.ctors' "$T/ctor.sec"; fi
+done
 cp "$BUILD/bin/clang-23" "$OUT/bin/clang-23"
 cp "$BUILD/bin/lld" "$OUT/bin/lld"
