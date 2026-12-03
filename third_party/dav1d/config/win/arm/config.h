@@ -103,8 +103,6 @@
 
 // #define _WIN32_WINNT 0x0601 -- Windows version is controlled by Chromium
 
-#define __USE_MINGW_ANSI_STDIO 1
-
 #define fseeko _fseeki64
 
 #define ftello _ftelli64

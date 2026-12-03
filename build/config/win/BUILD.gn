@@ -652,6 +652,12 @@ config("static_crt") {
       "_CRTIMP=",
       "_SECIMP=",
     ]
+
+    # The CRT's own stdio (C99-conforming in the UCRT): mingw-w64's headers
+    # otherwise switch to their replacement printf/scanf family (__mingw_*,
+    # from libmingwex, written for msvcrt.dll) whenever _GNU_SOURCE,
+    # _POSIX_C_SOURCE or the like is defined (_mingw.h).
+    defines += [ "__USE_MINGW_ANSI_STDIO=0" ]
   }
 }
 
