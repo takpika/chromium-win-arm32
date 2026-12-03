@@ -642,6 +642,17 @@ config("static_crt") {
       ldflags = [ "/DEFAULTLIB:libcpmt.lib" ]
     }
   }
+
+  if (current_cpu == "arm") {
+    # Windows on ARM32 compiles against mingw-w64's headers, which declare the
+    # CRT's functions __declspec(dllimport) (_CRTIMP, and _SECIMP for the
+    # secure variants) because a MinGW program links the CRT DLL. The static
+    # CRT defines them in the image, without __imp_ symbols.
+    defines = [
+      "_CRTIMP=",
+      "_SECIMP=",
+    ]
+  }
 }
 
 # Subsystem --------------------------------------------------------------------
