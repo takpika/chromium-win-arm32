@@ -66,6 +66,15 @@ config("runtime_library") {
     cflags_cc +=
         [ "-I" + rebase_path("$libcxx_prefix/include", root_build_dir) ]
 
+    # Windows on ARM32 compiles for armv7-w64-windows-gnu, which uses the
+    # Itanium C++ ABI, so its libc++ is paired with libc++abi
+    # (//buildtools/third_party/libc++abi, a dependency of libc++ there) as on
+    # non-Windows platforms, and code may include libc++abi's <cxxabi.h>.
+    if (current_cpu == "arm") {
+      cflags_cc +=
+          [ "-I" + rebase_path("$libcxxabi_prefix/include", root_build_dir) ]
+    }
+
     # Add a debug visualizer for Microsoft's debuggers so that they can display
     # libc++ types well.
     if (libcxx_natvis_include) {

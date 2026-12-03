@@ -2325,6 +2325,14 @@ config("exceptions") {
       defines = [ "_HAS_EXCEPTIONS=1" ]
     }
     cflags_cc = [ "/EHsc" ]
+    if (current_cpu == "arm") {
+      # Windows on ARM32 compiles for armv7-w64-windows-gnu, the Itanium C++
+      # ABI, where extern "C" functions may throw (libc++abi's __cxa_bad_cast,
+      # __cxa_bad_typeid, ... do by design). The 'c' of /EHsc tells clang-cl
+      # they never do (MSVC semantics); /EHc- keeps the exception model of
+      # -fexceptions on other Itanium platforms, which makes no such assumption.
+      cflags_cc += [ "/EHc-" ]
+    }
   } else {
     cflags_cc = [ "-fexceptions" ]
     cflags_objcc = cflags_cc

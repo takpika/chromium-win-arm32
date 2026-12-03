@@ -588,6 +588,12 @@ target(libcxx_target_type, "libc++") {
     if (!export_libcxxabi_from_executables) {
       deps += [ "//buildtools/third_party/libc++abi" ]
     }
+  } else if (current_cpu == "arm") {
+    # Windows on ARM32 (armv7-w64-windows-gnu) uses the Itanium C++ ABI: libc++
+    # is built on libc++abi as on non-Windows platforms (see
+    # //build/config/c++:runtime_library).
+    defines += [ "LIBCXX_BUILDING_LIBCXXABI" ]
+    deps += [ "//buildtools/third_party/libc++abi" ]
   }
 
   # Disabling -Wexit-time-destructors, as libc++ uses `static string` objects
