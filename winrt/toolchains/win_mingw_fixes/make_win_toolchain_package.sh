@@ -42,17 +42,20 @@ xwin --version | grep -qx "xwin 0.10.0"
 command -v 7z >/dev/null && command -v msiextract >/dev/null || { echo "needs 7z (p7zip) and msiextract (msitools)" >&2; exit 1; }
 T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
+# --include-debug-symbols: the CRT libraries' PDBs, which Microsoft's CRT packages ship next to the
+# libraries (as a Visual Studio installation has them); their objects name these PDBs for their types, and a
+# link with /DEBUG reports LNK4099 for every such object when they are missing.
 # --disable-symlinks: no lower-case alias links (the package is used case-insensitively, as on Windows
 # and through the ciopfs mount build/vs_toolchain.py sets up on Linux, where an alias and its target are
 # one name).
 # MSVC CRT/ATL for all four CPUs, with SDK 10.0.26100 for x86/x64/arm64.
 xwin --accept-license --include-atl --arch x86,x86_64,aarch64 --manifest-version 17 --sdk-version 10.0.26100 \
   --crt-version $VC --cache-dir "$CACHE" \
-  splat --copy --use-winsysroot-style --preserve-ms-arch-notation --disable-symlinks --output "$T/a"
+  splat --copy --include-debug-symbols --use-winsysroot-style --preserve-ms-arch-notation --disable-symlinks --output "$T/a"
 # 32-bit ARM: the MSVC CRT/ATL libraries and the Windows SDK 10.0.22621 libraries.
 xwin --accept-license --include-atl --arch aarch --manifest-version 17 --sdk-version 10.0.22621 \
   --crt-version $VC --cache-dir "$CACHE" \
-  splat --copy --use-winsysroot-style --preserve-ms-arch-notation --disable-symlinks --output "$T/b"
+  splat --copy --include-debug-symbols --use-winsysroot-style --preserve-ms-arch-notation --disable-symlinks --output "$T/b"
 # The tree is assembled in a directory named vs_files: depot_tools hashes each path relative to the
 # installed root's parent (vs_files\<file> once installed), so the name is part of the hash.
 P=$T/vs_files
