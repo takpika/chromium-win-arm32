@@ -25,6 +25,9 @@
 #  - both rebuilt with llvm-arm-windows-stack-guard.patch: the stack protector's guard is loaded with the absolute
 #    addressing Windows on ARM uses for every global, also in lld's ThinLTO code generation (PIC model), where
 #    the pc-relative form failed with "Cannot represent this expression".
+#  - both rebuilt with llvm-arm-windows-gnu-security-cookie.patch: /GS on 32-bit ARM windows-gnu uses the
+#    Microsoft C runtime's __security_cookie/__security_check_cookie (defined and initialized by the static CRT
+#    the images link), as windows-msvc does, instead of the GCC __stack_chk_guard/__stack_chk_fail.
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
 # Changes to clang/lld are added to this recipe only when a build step on this tree fails without them.
 set -eu
@@ -88,6 +91,7 @@ patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/clang-cl-wi
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-lib-thumb-bitcode.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-coff-gnu-init-array.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-stack-guard.patch"
+patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-gnu-security-cookie.patch"
 SR=$SRC/build/linux/debian_bullseye_$SYSROOT_ARCH-sysroot
 HF="--target=$A-linux-gnu --sysroot=$SR"
 mkdir -p "$BUILD"
@@ -151,9 +155,16 @@ for u in /clang:-fuse-init-array ""; do
   if [ -n "$u" ]; then grep -qx '.CRT$XCU' "$T/ctor.sec"; else grep -qx '.ctors' "$T/ctor.sec"; fi
 done
 # A /GS-protected function compiled for win-arm32 with -flto=thin links: lld's LTO code generation (PIC model)
-# loads the guard through absolute movw/movt (the guard and the failure handler are defined in a plain object).
+# loads the guard through absolute movw/movt (the cookie and its check are defined in a plain object, the
+# Microsoft CRT's form; nothing defines __stack_chk_*). Compiled to machine code, the same function references
+# __security_cookie/__security_check_cookie and not __stack_chk_guard/__stack_chk_fail.
 printf 'void use(char *);\nvoid f(void) { char b[16]; use(b); }\n' > "$T/ssp.c"
-printf 'unsigned __stack_chk_guard = 1;\nvoid __stack_chk_fail(void) { for (;;) ; }\nvoid use(char *p) { (void)p; }\nvoid f(void);\nint e(void) { f(); return 0; }\n' > "$T/sspdef.c"
+printf 'unsigned __security_cookie = 1;\nvoid __security_check_cookie(unsigned c) { (void)c; }\nvoid use(char *p) { (void)p; }\nvoid f(void);\nint e(void) { f(); return 0; }\n' > "$T/sspdef.c"
+"$BUILD/bin/clang-cl" --target=armv7-w64-windows-gnu --no-default-config /c /O2 /GS "$T/ssp.c" /Fo"$T/sspmc.o"
+"$OUT/bin/llvm-nm" -u "$T/sspmc.o" > "$T/sspmc.u"
+cat "$T/sspmc.u"
+grep -q ' __security_check_cookie$' "$T/sspmc.u"
+if grep -q '__stack_chk' "$T/sspmc.u"; then echo "/GS still uses __stack_chk_*" >&2; exit 1; fi
 "$BUILD/bin/clang-cl" --target=armv7-w64-windows-gnu --no-default-config /c /O2 /GS -flto=thin "$T/ssp.c" /Fo"$T/ssp.o"
 "$BUILD/bin/clang-cl" --target=armv7-w64-windows-gnu --no-default-config /c /O2 /GS- "$T/sspdef.c" /Fo"$T/sspdef.o"
 "$T/lld-link" /lldmingw /entry:e /subsystem:console /nodefaultlib /out:"$T/ssp.exe" "$T/ssp.o" "$T/sspdef.o"

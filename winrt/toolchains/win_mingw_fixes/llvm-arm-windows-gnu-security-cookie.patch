@@ -1,0 +1,56 @@
+For llvm-project 23.1.5. /GS on 32-bit ARM windows-gnu uses the Microsoft C runtime's stack protector
+(__security_cookie, __security_check_cookie), as windows-msvc and windows-itanium do, instead of the GCC form
+(__stack_chk_guard, __stack_chk_fail). win-arm32 images link Microsoft's static CRT (libcmt), which defines the
+cookie, the check and the cookie's initialization at startup; MinGW's ARM32 runtime is not linked. The choice is
+made per target triple in RuntimeLibcalls.td, so it also holds for the code lld generates for ThinLTO.
+Test: ARM/Windows/stack-protector-msvc.ll gains thumbv7-windows-gnu RUN lines (-O2, -O0) checking the cookie load
+through .refptr.__security_cookie and the __security_check_cookie call (the expected lines are the output of this
+patched compiler), and that no __stack_chk_* symbol is used.
+--- a/llvm/include/llvm/IR/RuntimeLibcalls.td
++++ b/llvm/include/llvm/IR/RuntimeLibcalls.td
+@@ -42,12 +42,19 @@
+ 
+ // OpenBSD uses __guard_local. AIX uses __ssp_canary_word, MSVC/Windows
+ // Itanium uses __security_cookie
++// So does 32-bit ARM windows-gnu here: its objects are linked with the
++// Microsoft C runtime (libcmt), which provides __security_cookie,
++// __security_check_cookie and the cookie's initialization at startup.
++// (A link against MinGW's own ARM32 runtime, whose libmingwex has only the
++// __stack_chk_* form, is not supported by this toolchain.)
+ def hasStackChkFail : RuntimeLibcallPredicate<
+   [{ !TT.isOSOpenBSD() && !TT.isWindowsMSVCEnvironment() &&
+-     !TT.isWindowsItaniumEnvironment()}]>;
++     !TT.isWindowsItaniumEnvironment() &&
++     !(TT.isWindowsGNUEnvironment() && (TT.isARM() || TT.isThumb()))}]>;
+ 
+ def isWindowsMSVCOrItaniumEnvironment : RuntimeLibcallPredicate<
+-  [{TT.isWindowsMSVCEnvironment() || TT.isWindowsItaniumEnvironment()}]>;
++  [{TT.isWindowsMSVCEnvironment() || TT.isWindowsItaniumEnvironment() ||
++    (TT.isWindowsGNUEnvironment() && (TT.isARM() || TT.isThumb()))}]>;
+ 
+ def isAndroid : RuntimeLibcallPredicate<"TT.isAndroid()">;
+ 
+--- a/llvm/test/CodeGen/ARM/Windows/stack-protector-msvc.ll
++++ b/llvm/test/CodeGen/ARM/Windows/stack-protector-msvc.ll
+@@ -1,5 +1,7 @@
+ ; RUN: llc -mtriple=thumbv7-windows-msvc < %s -o - | FileCheck --check-prefix=MSVC %s
+ ; RUN: llc -mtriple=thumbv7-windows-msvc -O0 < %s -o - | FileCheck --check-prefix=MSVC %s
++; RUN: llc -mtriple=thumbv7-windows-gnu < %s -o - | FileCheck --check-prefix=GNU %s
++; RUN: llc -mtriple=thumbv7-windows-gnu -O0 < %s -o - | FileCheck --check-prefix=GNU %s
+ 
+ define void @_Z1fv() sspreq {
+ entry:
+@@ -17,3 +19,13 @@
+ ; MSVC: bl  _Z7CapturePi
+ ; MSVC: ldr r0, [sp, #4]
+ ; MSVC: bl  __security_check_cookie
++
++; GNU-LABEL: _Z1fv:
++; GNU: movw r0, :lower16:.refptr.__security_cookie
++; GNU: movt r0, :upper16:.refptr.__security_cookie
++; GNU: ldr r0, [r0]
++; GNU: ldr r0, [r0]
++; GNU: str r0, [sp, #4]
++; GNU: bl _Z7CapturePi
++; GNU: bl __security_check_cookie
++; GNU-NOT: __stack_chk
