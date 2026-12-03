@@ -28,6 +28,9 @@
 #  - both rebuilt with llvm-arm-windows-gnu-security-cookie.patch: /GS on 32-bit ARM windows-gnu uses the
 #    Microsoft C runtime's __security_cookie/__security_check_cookie (defined and initialized by the static CRT
 #    the images link), as windows-msvc does, instead of the GCC __stack_chk_guard/__stack_chk_fail.
+#  - both rebuilt with llvm-arm-windows-gnu-associative-unwind.patch: the unwind tables (.pdata/.xdata) of a
+#    function in a COMDAT are COMDAT sections associative with it, as for windows-msvc, so that lld in its
+#    default mode keeps them (GNU-style .pdata$<fn> sections are tied to their functions only in MinGW mode).
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
 # Changes to clang/lld are added to this recipe only when a build step on this tree fails without them.
 set -eu
@@ -92,6 +95,7 @@ patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-lib-th
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-coff-gnu-init-array.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-stack-guard.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-gnu-security-cookie.patch"
+patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-gnu-associative-unwind.patch"
 SR=$SRC/build/linux/debian_bullseye_$SYSROOT_ARCH-sysroot
 HF="--target=$A-linux-gnu --sysroot=$SR"
 mkdir -p "$BUILD"
@@ -168,5 +172,13 @@ if grep -q '__stack_chk' "$T/sspmc.u"; then echo "/GS still uses __stack_chk_*" 
 "$BUILD/bin/clang-cl" --target=armv7-w64-windows-gnu --no-default-config /c /O2 /GS -flto=thin "$T/ssp.c" /Fo"$T/ssp.o"
 "$BUILD/bin/clang-cl" --target=armv7-w64-windows-gnu --no-default-config /c /O2 /GS- "$T/sspdef.c" /Fo"$T/sspdef.o"
 "$T/lld-link" /lldmingw /entry:e /subsystem:console /nodefaultlib /out:"$T/ssp.exe" "$T/ssp.o" "$T/sspdef.o"
+# A function in its own COMDAT (/Gy) gets its .pdata/.xdata as COMDAT sections associative with the function's
+# section (selection 5, IMAGE_COMDAT_SELECT_ASSOCIATIVE), not as GNU-style selectany .pdata$<fn> sections.
+printf 'void g(void);\nvoid h(void) { g(); g(); }\n' > "$T/uw.c"
+"$BUILD/bin/clang-cl" --target=armv7-w64-windows-gnu --no-default-config /c /O2 /Gy "$T/uw.c" /Fo"$T/uw.o"
+"$OUT/bin/llvm-readobj" --symbols "$T/uw.o" | grep -A16 -E 'Name: \.(p|x)data' | grep -E 'Name:|Selection' > "$T/uw.sec"
+cat "$T/uw.sec"
+if grep -q 'Name: .pdata\$' "$T/uw.sec"; then echo "unwind info still in GNU-style .pdata\$<fn>" >&2; exit 1; fi
+test "$(grep -c 'Selection: Associative' "$T/uw.sec")" -eq 2
 cp "$BUILD/bin/clang-23" "$OUT/bin/clang-23"
 cp "$BUILD/bin/lld" "$OUT/bin/lld"

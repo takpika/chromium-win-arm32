@@ -1,0 +1,53 @@
+For llvm-project 23.1.5. A 32-bit ARM windows-gnu function in a COMDAT (every function with /Gy) gets its unwind
+info (.pdata/.xdata) in COMDAT sections associative with the function's section, as on windows-msvc, instead of
+GCC-style selectany sections named .pdata$<fn>/.xdata$<fn>. lld ties the GCC-style sections to their functions only
+in MinGW mode (ObjFile::maybeAssociateSEHForMingw); in its default mode it discards them as COMDAT sections without
+a leader, so C++ exceptions cannot unwind (the image ends with STATUS_GCC_THROW 0x20474343). win-arm32 links its
+windows-gnu objects with the Microsoft C runtime in lld's default mode. Only ARMCOFFMCAsmInfoGNU changes
+(HasCOFFAssociativeComdats, which MCAsmInfoGNUCOFF sets false for every GNU COFF target and which only the
+unwind-section choice, getWinCFISection, and the unused BB address map consult). Test: a new
+llvm/test/CodeGen/ARM/Windows/wineh-gnu-associative-comdat.ll checks that, with -function-sections, .pdata/.xdata
+are associative COMDAT sections of .text$f (the expected lines are this patched compiler's llvm-readobj output).
+--- a/llvm/lib/Target/ARM/MCTargetDesc/ARMMCAsmInfo.cpp
++++ b/llvm/lib/Target/ARM/MCTargetDesc/ARMMCAsmInfo.cpp
+@@ -149,6 +149,14 @@
+   WinEHEncodingType = WinEH::EncodingType::Itanium;
+   DwarfRegNumForCFI = false;
+ 
++  // The unwind info (.pdata/.xdata) of a function in a COMDAT goes in COMDAT
++  // sections associative with the function's, as for windows-msvc, so that
++  // a linker in its default (MSVC) mode keeps them with the function.
++  // GNU-style plain ".pdata$<fn>" sections are tied to their functions only by
++  // a MinGW-mode linker; this toolchain links windows-gnu ARM objects with
++  // the Microsoft C runtime in lld's default mode.
++  HasCOFFAssociativeComdats = true;
++
+   // Conditional Thumb 4-byte instructions can have an implicit IT.
+   MaxInstLength = 6;
+ 
+--- /dev/null
++++ b/llvm/test/CodeGen/ARM/Windows/wineh-gnu-associative-comdat.ll
+@@ -0,0 +1,23 @@
++; RUN: llc -mtriple=thumbv7-windows-gnu -function-sections -filetype=obj -o %t %s
++; RUN: llvm-readobj --symbols %t | FileCheck %s
++
++; The unwind info of a function in its own COMDAT is associative with the
++; function's section, as on windows-msvc, not a GCC-style .pdata$f/.xdata$f.
++
++define void @f() {
++entry:
++  call void @g()
++  call void @g()
++  ret void
++}
++
++declare void @g()
++
++; CHECK-NOT: Name: .xdata$f
++; CHECK-NOT: Name: .pdata$f
++; CHECK:     Name: .xdata
++; CHECK:       Selection: Associative (0x5)
++; CHECK:       AssocSection: .text$f
++; CHECK:     Name: .pdata
++; CHECK:       Selection: Associative (0x5)
++; CHECK:       AssocSection: .text$f
