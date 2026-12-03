@@ -30,6 +30,12 @@
 #define HAVE_FSEEKO
 #define HAVE_FTELLO
 #endif
+#if defined(OS_WIN) && defined(__MINGW32__)
+/* mingw-w64's <stdio.h> declares fseeko/ftello, which compat.h replaces with
+   macros on Windows (the Microsoft C runtime has neither); declare them before
+   the macros exist. */
+#include <stdio.h>
+#endif
 /* #undef HAVE_GETPROGNAME */
 /* #undef HAVE_GNUTLS */
 /* #undef HAVE_LIBBZ2 */
