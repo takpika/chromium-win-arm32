@@ -31,6 +31,9 @@
       *         is identical. Still, mapping them to each other causes a warning. */
 #    ifndef _MSC_VER
 #      define stat(x,y) _stat(x,y)
+       /* _stat takes a struct _stat; outside MSVC's headers (e.g. mingw-w64)
+        * struct stat is a different type. */
+#      define XSLT_STAT_STRUCT struct _stat
 #    endif
 #    define HAVE_STAT
 #  endif
@@ -262,7 +265,11 @@ static int
 xsltCheckFilename (const char *path)
 {
 #ifdef HAVE_STAT
+#ifdef XSLT_STAT_STRUCT
+    XSLT_STAT_STRUCT stat_buffer;
+#else
     struct stat stat_buffer;
+#endif
 #if defined(_WIN32)
     DWORD dwAttrs;
 
