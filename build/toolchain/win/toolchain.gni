@@ -919,10 +919,16 @@ template("win_toolchains") {
   # win-arm32 compiles for armv7-w64-windows-gnu (build/config/win/BUILD.gn),
   # for which clang uses the MinGW toolchain and llvm-mingw's own system
   # headers; it does not read /winsysroot (an unused-argument error under /WX).
+  # Its link takes the toolchain environment's library directories
+  # (libpath_flags): lld-link's /winsysroot (libpath_lldlink_flags) searches
+  # the newest Windows SDK of the toolchain, which has no 32-bit ARM libraries
+  # (10.0.22621 is the last that has them, named in the environment's LIB).
   if (toolchain_arch == "arm") {
     _sys_include_flags = ""
+    _sys_lib_dirs = "${win_toolchain_data.libpath_flags}"
   } else {
     _sys_include_flags = "${win_toolchain_data.include_flags_imsvc}"
+    _sys_lib_dirs = "${win_toolchain_data.libpath_lldlink_flags}"
   }
 
   msvc_toolchain(clang_toolchain_prefix + target_name) {
@@ -932,8 +938,7 @@ template("win_toolchains") {
     sys_include_flags = _sys_include_flags
     rc_sys_include_flags = "${win_toolchain_data.include_flags_imsvc}"
     if (use_lld) {
-      sys_lib_flags = "-libpath:$_clang_lib_dir " +
-                      "${win_toolchain_data.libpath_lldlink_flags}"
+      sys_lib_flags = "-libpath:$_clang_lib_dir " + _sys_lib_dirs
     }
 
     toolchain_args = {
@@ -973,8 +978,7 @@ template("win_toolchains") {
     sys_include_flags = _sys_include_flags
     rc_sys_include_flags = "${win_toolchain_data.include_flags_imsvc}"
     if (use_lld) {
-      sys_lib_flags = "-libpath:$_clang_lib_dir " +
-                      "${win_toolchain_data.libpath_lldlink_flags}"
+      sys_lib_flags = "-libpath:$_clang_lib_dir " + _sys_lib_dirs
     }
 
     toolchain_args = {
