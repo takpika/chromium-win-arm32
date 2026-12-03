@@ -31,6 +31,8 @@
 #  - both rebuilt with llvm-arm-windows-gnu-associative-unwind.patch: the unwind tables (.pdata/.xdata) of a
 #    function in a COMDAT are COMDAT sections associative with it, as for windows-msvc, so that lld in its
 #    default mode keeps them (GNU-style .pdata$<fn> sections are tied to their functions only in MinGW mode).
+#  - mingw-w64-delayimp-include-guard.patch on the installed mingw-w64 headers: delayimp.h gets the include
+#    guard it lacks (Microsoft's has one), so a translation unit can include it twice (base/win/pe_image.*).
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
 # Changes to clang/lld are added to this recipe only when a build step on this tree fails without them.
 set -eu
@@ -54,6 +56,11 @@ curl -sfL -o "$T/llvm-mingw.tar.xz" \
 echo "$SHA  $T/llvm-mingw.tar.xz" | sha256sum -c -
 rm -rf "$OUT"; mkdir -p "$OUT"
 tar --no-same-owner -xf "$T/llvm-mingw.tar.xz" -C "$OUT" --strip-components=1
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-delayimp-include-guard.patch"
+# delayimp.h included twice in one translation unit compiles for win-arm32.
+printf '#include <windows.h>\n#include <delayimp.h>\n#include <delayimp.h>\n' > "$T/dl.c"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/dl.c"
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
 # toolchain's (the build host's CPU), the V8 snapshot toolchain's (32-bit ARM Linux, winrt_arm_args.gni) and

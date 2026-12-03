@@ -1,0 +1,30 @@
+mingw-w64 headers: give delayimp.h an include guard.
+
+delayimp.h (mingw-w64-headers/include, at the pinned ee9bd876 and on current master) has no include guard, so a
+translation unit that includes it twice gets redefinitions of ImgDelayDescr, DLAttr, the dli* enumerators,
+DelayLoadProc and DelayLoadInfo. Chromium's base/win/pe_image.h and base/win/pe_image.cc each include it.
+Microsoft's own delayimp.h, which that code is written against, is guarded (#pragma once). The guard follows
+the mingw-w64 header convention.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/delayimp.h b/mingw-w64-headers/include/delayimp.h
+index 61980ee..968ced9 100644
+--- a/mingw-w64-headers/include/delayimp.h
++++ b/mingw-w64-headers/include/delayimp.h
+@@ -3,6 +3,9 @@
+  * This file is part of the mingw-w64 runtime package.
+  * No warranty is given; refer to the file DISCLAIMER.PD within this package.
+  */
++#ifndef _DELAYIMP_H_
++#define _DELAYIMP_H_
++
+ #define _DELAY_IMP_VER 2
+ 
+ #if defined(__cplusplus)
+@@ -68,3 +71,5 @@ ExternC HRESULT WINAPI __HrLoadAllImportsForDll(LPCSTR szDll);
+ 
+ ExternC PfnDliHook __pfnDliNotifyHook2;
+ ExternC PfnDliHook __pfnDliFailureHook2;
++
++#endif /* _DELAYIMP_H_ */
