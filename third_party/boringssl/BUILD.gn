@@ -35,6 +35,11 @@ config("component_config") {
 config("internal_config") {
   visibility = [ ":*" ]
   defines = [ "OPENSSL_SMALL" ]
+  if (is_win && current_cpu == "arm") {
+    # The 32-bit ARM build is compiled by a MinGW clang but links Microsoft's
+    # static C runtime, so there is no winpthreads: use the Windows threads.
+    defines += [ "OPENSSL_MINGW_WINDOWS_THREADS" ]
+  }
 }
 
 config("no_asm_config") {
