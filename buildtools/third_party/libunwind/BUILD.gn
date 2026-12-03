@@ -8,15 +8,31 @@ config("libunwind_config") {
   defines = [ "_LIBUNWIND_IS_NATIVE_ONLY" ]
   cflags = [
     "-fstrict-aliasing",
-    "-fPIC",
 
     # ValueAsBitPattern in Unwind-EHABI.cpp is only used on Debug builds.
     "-Wno-unused-function",
-
-    # libunwind expects to be compiled with unwind tables so it can
-    # unwind its own frames.
-    "-funwind-tables",
   ]
+  if (!is_win) {
+    # On Windows (windows-gnu on ARM32, the one Windows target using this
+    # library) neither applies: Windows code is not built
+    # position-independent, and the compiler always emits the unwind tables
+    # (.pdata/.xdata) Windows requires; clang-cl rejects both GCC driver
+    # options.
+    cflags += [
+      "-fPIC",
+
+      # libunwind expects to be compiled with unwind tables so it can
+      # unwind its own frames.
+      "-funwind-tables",
+    ]
+  }
+
+  if (is_win) {
+    # As libunwind's own build does for Windows (LIBUNWIND_HIDE_SYMBOLS is on
+    # by default there): the static library exports nothing; its sources
+    # otherwise mark the API __declspec(dllexport).
+    defines += [ "_LIBUNWIND_HIDE_SYMBOLS" ]
+  }
 }
 
 # TODO(crbug.com/40273848): Move this build file to third_party/libc++/BUILD.gn
@@ -44,6 +60,23 @@ source_set("libunwind") {
     "//third_party/libunwind/src/src/UnwindRegistersRestore.S",
     "//third_party/libunwind/src/src/UnwindRegistersSave.S",
   ]
+  if (is_win) {
+    # The SEH-based unwinder (_LIBUNWIND_SUPPORT_SEH_UNWIND: Windows targets
+    # that unwind with the OS's SEH tables, i.e. windows-gnu on ARM): it
+    # provides _Unwind_RaiseException & co. and _GCC_specific_handler there.
+    sources += [ "//third_party/libunwind/src/src/Unwind-seh.cpp" ]
+
+    # Unwind-seh.cpp uses NTSTATUS, which the full <windows.h> declares.
+    configs -= [ "//build/config/win:lean_and_mean" ]
+
+    # As libunwind's own build compiles its C sources with -fexceptions (see
+    # its src/CMakeLists.txt): otherwise _Unwind_Resume_or_Rethrow and the
+    # other unwinding entry points are marked nounwind, which breaks unwinding
+    # through them under LTO (llvm/llvm-project#56825). /EHs is clang-cl's
+    # spelling (/clang:-fexceptions is overridden by the /EH state);
+    # //build/config/compiler:exceptions covers C++ (cflags_cc) only.
+    cflags_c = [ "/EHs" ]
+  }
   configs -= [
     "//build/config/compiler:chromium_code",
     "//build/config/compiler:no_exceptions",
