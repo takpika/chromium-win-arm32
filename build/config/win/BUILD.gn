@@ -658,6 +658,12 @@ config("static_crt") {
     # from libmingwex, written for msvcrt.dll) whenever _GNU_SOURCE,
     # _POSIX_C_SOURCE or the like is defined (_mingw.h).
     defines += [ "__USE_MINGW_ANSI_STDIO=0" ]
+
+    # mingw-w64's stdio.h declares printf, sscanf, vfprintf, _snprintf, ...
+    # as external functions; the UCRT defines them only as inline functions
+    # in its own headers, and MSVC's legacy_stdio_definitions.lib provides
+    # them out of line for code that calls them that way.
+    libs = [ "legacy_stdio_definitions.lib" ]
   }
 }
 
