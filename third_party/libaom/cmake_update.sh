@@ -181,6 +181,12 @@ gen_config_files linux/arm-neon \
   "${toolchain}/armv7-linux-gcc.cmake -DCONFIG_RUNTIME_CPU_DETECT=0 \
    ${all_platforms}"
 
+# Copy linux configurations and modify for Windows. Only the headers: the
+# .asm is read by the x86 nasm targets alone and the .c by no target.
+reset_dirs win/arm-neon
+cp "${CFG}/linux/arm-neon/config"/*.h "${CFG}/win/arm-neon/config/"
+convert_to_windows "${CFG}/win/arm-neon/config/aom_config.h"
+
 reset_dirs linux/arm64-cpu-detect
 # Note clang is use to allow detection of SVE/SVE2; gcc as of version 13 is
 # missing the required arm_neon_sve_bridge.h header.
