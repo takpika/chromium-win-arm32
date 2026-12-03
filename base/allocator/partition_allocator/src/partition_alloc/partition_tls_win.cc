@@ -68,7 +68,9 @@ void PartitionTlsSetOnDllProcessDetach(void (*callback)()) {
 // it's not already there.  (e.g. if __declspec(thread) is not used).  Force a
 // reference to partition_tls_thread_exit_callback to prevent whole program
 // optimization from discarding the variable.
-#ifdef _WIN64
+// C names carry a leading underscore only on x86; 32-bit ARM, like the 64-bit
+// targets, uses them undecorated.
+#if defined(_WIN64) || defined(_M_ARM)
 
 #pragma comment(linker, "/INCLUDE:_tls_used")
 #pragma comment(linker, "/INCLUDE:partition_tls_thread_exit_callback")
