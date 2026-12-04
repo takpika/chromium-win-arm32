@@ -38,6 +38,8 @@
 #    guard it lacks (Microsoft's has one), so a translation unit can include it twice (base/win/pe_image.*).
 #  - mingw-w64-stat-msvcrt.patch on the installed mingw-w64 headers: POSIX stat/fstat/wstat redirect to the
 #    Microsoft CRT's _stat64i32 etc. (the static CRT the images link), not to mingw-w64 runtime wrappers.
+#  - mingw-w64-dxprogrammablecapture.patch on the installed mingw-w64 headers: dxprogrammablecapture.h,
+#    added by mingw-w64 120bc649 after the pinned headers (dawn's d3d_platform.h includes it).
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
 # Changes to clang/lld are added to this recipe only when a build step on this tree fails without them.
 set -eu
@@ -101,6 +103,11 @@ done
 "$OUT/bin/llvm-nm" -u "$T/st.o" | awk '{print $2}' > "$T/st.u"
 for f in _stat64i32 _fstat64i32 _wstat64i32; do grep -qx "$f" "$T/st.u"; done
 if grep -qxE 'stat64i32|fstat64i32|wstat64i32' "$T/st.u"; then exit 1; fi
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-dxprogrammablecapture.patch"
+# dxprogrammablecapture.h declares IDXGraphicsAnalysis for win-arm32.
+printf '#include <windows.h>\n#include <dxprogrammablecapture.h>\nIDXGraphicsAnalysis *ga;\n' > "$T/dx.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/dx.cc"
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
 # toolchain's (the build host's CPU), the V8 snapshot toolchain's (32-bit ARM Linux, winrt_arm_args.gni) and
