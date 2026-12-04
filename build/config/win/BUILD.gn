@@ -180,6 +180,16 @@ config("compiler") {
 
     # Enable /prefetch-inputs to improve linking performance.
     ldflags += [ "/prefetch-inputs" ]
+
+    if (current_cpu == "arm") {
+      # The 32-bit ARM objects are windows-gnu (Itanium C++ ABI): every
+      # translation unit that uses an inline or template thread_local with
+      # dynamic initialization defines its init function as a GCC-style weak
+      # alias with its own default. lld accepts such duplicates only when told
+      # to (MinGW mode does so by default); this build links in lld's default
+      # mode.
+      ldflags += [ "/lld-allow-duplicate-weak" ]
+    }
   }
 
   # Some binaries create PDBs larger than 4 GiB. Increasing the PDB page size to
