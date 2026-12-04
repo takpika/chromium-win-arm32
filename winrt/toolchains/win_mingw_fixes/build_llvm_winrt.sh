@@ -33,6 +33,8 @@
 #    default mode keeps them (GNU-style .pdata$<fn> sections are tied to their functions only in MinGW mode).
 #  - mingw-w64-delayimp-include-guard.patch on the installed mingw-w64 headers: delayimp.h gets the include
 #    guard it lacks (Microsoft's has one), so a translation unit can include it twice (base/win/pe_image.*).
+#  - mingw-w64-stat-msvcrt.patch on the installed mingw-w64 headers: POSIX stat/fstat/wstat redirect to the
+#    Microsoft CRT's _stat64i32 etc. (the static CRT the images link), not to mingw-w64 runtime wrappers.
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
 # Changes to clang/lld are added to this recipe only when a build step on this tree fails without them.
 set -eu
@@ -61,6 +63,41 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 # delayimp.h included twice in one translation unit compiles for win-arm32.
 printf '#include <windows.h>\n#include <delayimp.h>\n#include <delayimp.h>\n' > "$T/dl.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/dl.c"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-stat-msvcrt.patch"
+# struct stat has the layout of the CRT structure each redirect now names, in the four configurations
+# sys/stat.h distinguishes; stat/fstat/wstat reference _stat64i32/_fstat64i32/_wstat64i32 (default one).
+cat > "$T/st.c" <<'EOF'
+#include <stddef.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#if defined(_FILE_OFFSET_BITS) && _FILE_OFFSET_BITS == 64
+#ifdef _USE_32BIT_TIME_T
+#define MS struct _stat32i64
+#else
+#define MS struct _stat64
+#endif
+#else
+#ifdef _USE_32BIT_TIME_T
+#define MS struct _stat32
+#else
+#define MS struct _stat64i32
+#endif
+#endif
+#define SAME(f) _Static_assert(offsetof(struct stat, f) == offsetof(MS, f) && \
+    sizeof(((struct stat*)0)->f) == sizeof(((MS*)0)->f), #f)
+_Static_assert(sizeof(struct stat) == sizeof(MS), "size");
+SAME(st_dev); SAME(st_ino); SAME(st_mode); SAME(st_nlink); SAME(st_uid); SAME(st_gid); SAME(st_rdev);
+SAME(st_size); SAME(st_atime); SAME(st_mtime); SAME(st_ctime);
+int f(struct stat *s) { return stat("x", s) + fstat(0, s) + wstat(L"x", s); }
+EOF
+for d in "" "-D_FILE_OFFSET_BITS=64" "-D_USE_32BIT_TIME_T" "-D_FILE_OFFSET_BITS=64 -D_USE_32BIT_TIME_T"; do
+  "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only $d "$T/st.c"
+done
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -c "$T/st.c" -o "$T/st.o"
+"$OUT/bin/llvm-nm" -u "$T/st.o" | awk '{print $2}' > "$T/st.u"
+for f in _stat64i32 _fstat64i32 _wstat64i32; do grep -qx "$f" "$T/st.u"; done
+if grep -qxE 'stat64i32|fstat64i32|wstat64i32' "$T/st.u"; then exit 1; fi
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
 # toolchain's (the build host's CPU), the V8 snapshot toolchain's (32-bit ARM Linux, winrt_arm_args.gni) and

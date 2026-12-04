@@ -1,0 +1,52 @@
+mingw-w64 headers: POSIX stat()/fstat()/wstat() call the Microsoft C runtime's functions.
+
+sys/stat.h declares stat, fstat and wstat with asm-label redirects to stat64i32, fstat64i32, wstat64i32 (and the
+32/32i64/64 forms for _USE_32BIT_TIME_T / _FILE_OFFSET_BITS=64), functions of mingw-w64's own runtime (wrappers
+over the CRT that also fix up trailing slashes). A build that links Microsoft's C runtime instead of mingw-w64's
+has none of them. This port links the Microsoft static CRT, so the redirects name the CRT's own functions,
+_stat64i32 etc., which take the structure struct stat already matches field for field and in size in each of the
+four configurations (checked by build_llvm_winrt.sh) — what MSVC's sys/stat.h does with its inline stat().
+stat64()/fstat64()/wstat64() (struct stat64) are not changed.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/crt/sys/stat.h b/mingw-w64-headers/crt/sys/stat.h
+index c461be5..96125a6 100644
+--- a/mingw-w64-headers/crt/sys/stat.h
++++ b/mingw-w64-headers/crt/sys/stat.h
+@@ -107,23 +107,23 @@ struct stat {
+ };
+ #if defined(_FILE_OFFSET_BITS) && (_FILE_OFFSET_BITS == 64)
+ #ifdef _USE_32BIT_TIME_T
+-int __cdecl fstat(int _Desc, struct stat *_Stat) __MINGW_ASM_CALL(fstat32i64);
+-int __cdecl stat(const char *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(stat32i64);
+-int __cdecl wstat(const wchar_t *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(wstat32i64);
++int __cdecl fstat(int _Desc, struct stat *_Stat) __MINGW_ASM_CALL(_fstat32i64);
++int __cdecl stat(const char *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(_stat32i64);
++int __cdecl wstat(const wchar_t *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(_wstat32i64);
+ #else
+-int __cdecl fstat(int _Desc, struct stat *_Stat) __MINGW_ASM_CALL(fstat64);
+-int __cdecl stat(const char *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(stat64);
+-int __cdecl wstat(const wchar_t *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(wstat64);
++int __cdecl fstat(int _Desc, struct stat *_Stat) __MINGW_ASM_CALL(_fstat64);
++int __cdecl stat(const char *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(_stat64);
++int __cdecl wstat(const wchar_t *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(_wstat64);
+ #endif
+ #else
+ #ifdef _USE_32BIT_TIME_T
+-int __cdecl fstat(int _Desc, struct stat *_Stat) __MINGW_ASM_CALL(fstat32);
+-int __cdecl stat(const char *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(stat32);
+-int __cdecl wstat(const wchar_t *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(wstat32);
++int __cdecl fstat(int _Desc, struct stat *_Stat) __MINGW_ASM_CALL(_fstat32);
++int __cdecl stat(const char *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(_stat32);
++int __cdecl wstat(const wchar_t *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(_wstat32);
+ #else
+-int __cdecl fstat(int _Desc, struct stat *_Stat) __MINGW_ASM_CALL(fstat64i32);
+-int __cdecl stat(const char *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(stat64i32);
+-int __cdecl wstat(const wchar_t *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(wstat64i32);
++int __cdecl fstat(int _Desc, struct stat *_Stat) __MINGW_ASM_CALL(_fstat64i32);
++int __cdecl stat(const char *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(_stat64i32);
++int __cdecl wstat(const wchar_t *_Filename, struct stat *_Stat) __MINGW_ASM_CALL(_wstat64i32);
+ #endif
+ #endif
+ #endif
