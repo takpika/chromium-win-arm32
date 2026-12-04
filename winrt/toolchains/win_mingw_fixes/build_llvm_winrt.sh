@@ -46,6 +46,8 @@
 #    DEFINE_ENUM_FLAG_OPERATORS, as in the Windows SDK (dawn's QueueD3D11.cpp combines the flags with |=).
 #  - mingw-w64-xaml-swapchainpanel.patch on the installed mingw-w64 headers: windows.ui.xaml.controls.h with the
 #    SwapChainPanel class and its interfaces, and the Windows.UI.Core types they use (dawn's Surface.cpp).
+#  - mingw-w64-xaml-media-dxinterop.patch on the installed mingw-w64 headers: windows.ui.xaml.media.dxinterop.h,
+#    the XAML DirectX interop interfaces (dawn's SwapChainD3D*.cpp hand swap chains to a SwapChainPanel with them).
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
 # Changes to clang/lld are added to this recipe only when a build step on this tree fails without them.
 set -eu
@@ -133,6 +135,14 @@ printf '#include <windows.h>\n#include <windows.ui.xaml.controls.h>\nusing names
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/scp.cc"
 printf '#define COBJMACROS\n#include <windows.h>\n#include <windows.ui.xaml.controls.h>\nconst IID *i = &IID___x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel;\n' > "$T/scp.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/scp.c"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-xaml-media-dxinterop.patch"
+# ISwapChainPanelNative hands a swap chain over and ISurfaceImageSourceNativeWithD2D takes a REFRECT, in C++;
+# the IIDs are declared for C.
+printf '#include <windows.h>\n#include <windows.ui.xaml.media.dxinterop.h>\nHRESULT f(IUnknown *u, IDXGISwapChain *sc) { ISwapChainPanelNative *n;\n  HRESULT hr = u->QueryInterface(IID_PPV_ARGS(&n)); if (FAILED(hr)) return hr; return n->SetSwapChain(sc); }\nHRESULT g(ISurfaceImageSourceNativeWithD2D *d, const RECT &r, void **o, POINT *p) { return d->BeginDraw(r, IID_IUnknown, o, p); }\n' > "$T/dxi.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/dxi.cc"
+printf '#define COBJMACROS\n#include <windows.h>\n#include <windows.ui.xaml.media.dxinterop.h>\nconst IID *i[] = { &IID_ISwapChainPanelNative, &IID_ISwapChainPanelNative2, &IID_ISurfaceImageSourceNative };\n' > "$T/dxi.c"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/dxi.c"
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
 # toolchain's (the build host's CPU), the V8 snapshot toolchain's (32-bit ARM Linux, winrt_arm_args.gni) and
