@@ -1,0 +1,37 @@
+mingw-w64 headers: winerror.h declares HRESULT on its own, as the Windows SDK's does.
+
+The Windows SDK's winerror.h always declares HRESULT (guarded by _HRESULT_DEFINED), so a file may include
+<winerror.h> alone and use HRESULT, MAKE_HRESULT and the error codes. mingw-w64's declares it only when
+INLINE_HRESULT_FROM_WIN32 is defined (otherwise only winnt.h does), and relies on __LONG32 from _mingw.h without
+including it. The typedef moves out of the INLINE_HRESULT_FROM_WIN32 block, keeping its _HRESULT_DEFINED guard and
+type (__LONG32, the same type winnt.h's LONG is), and the header includes <_mingw.h> as mingw-w64's other headers
+do. HRESULT_FROM_WIN32 stays as it was.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/winerror.h b/mingw-w64-headers/include/winerror.h
+index 0010df2..801919c 100644
+--- a/mingw-w64-headers/include/winerror.h
++++ b/mingw-w64-headers/include/winerror.h
+@@ -6,6 +6,8 @@
+ #ifndef _WINERROR_
+ #define _WINERROR_
+ 
++#include <_mingw.h>
++
+ #define __IN__WINERROR_ 1
+ 
+ #define FACILITY_NULL 0
+@@ -3391,11 +3393,11 @@
+ #define MAKE_SCODE(sev,fac,code) ((SCODE) (((unsigned __LONG32)(sev)<<31) | ((unsigned __LONG32)(fac)<<16) | ((unsigned __LONG32)(code))))
+ #define FACILITY_NT_BIT 0x10000000
+ #define __HRESULT_FROM_WIN32(x) ((HRESULT)(x) <= 0 ? ((HRESULT)(x)) : ((HRESULT) (((x) & 0x0000FFFF) | (FACILITY_WIN32 << 16) | 0x80000000)))
+-#ifdef INLINE_HRESULT_FROM_WIN32
+ #ifndef _HRESULT_DEFINED
+ #define _HRESULT_DEFINED
+ typedef __LONG32 HRESULT;
+ #endif
++#ifdef INLINE_HRESULT_FROM_WIN32
+ #ifndef __CRT__NO_INLINE
+ __CRT_INLINE HRESULT HRESULT_FROM_WIN32(__LONG32 x) { return x <= 0 ? (HRESULT)x : (HRESULT) (((x) & 0x0000FFFF) | (FACILITY_WIN32 << 16) | 0x80000000);}
+ #endif /* !__CRT__NO_INLINE */
