@@ -1,0 +1,1394 @@
+mingw-w64 headers: windows.ui.xaml.controls.h declares Windows.UI.Xaml.Controls.SwapChainPanel.
+
+mingw-w64 has no windows.ui.xaml.controls.h (neither at the pinned revision nor on master), which the Windows SDK
+provides for the XAML controls. New windows.ui.xaml.controls.idl, in the form of mingw-w64's other partial WinRT
+IDL files (windows.ui.xaml.idl declares part of Windows.UI.Xaml): the SwapChainPanel runtime class with its
+interfaces ISwapChainPanel, ISwapChainPanelFactory and ISwapChainPanelStatics (IIDs and members as in the Windows
+SDK). ISwapChainPanel's CreateCoreIndependentInputSource takes and returns Windows.UI.Core types that
+windows.ui.core.idl lacks, so it gains the CoreInputDeviceTypes enum, the ICoreInputSourceBase interface and the
+CoreIndependentInputSource runtime class (its default interface; its other interfaces, which mingw-w64 does not
+declare, are listed in comments as for CoreDispatcher). The .h files are the output of the toolchain's WIDL
+(11.20, the version that generated the pinned headers) from the .idl files, run from mingw-w64-headers as
+mingw-w64 does; windows.ui.core.h only gains lines.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/windows.ui.core.h b/mingw-w64-headers/include/windows.ui.core.h
+index 574fa70..b735874 100644
+--- a/mingw-w64-headers/include/windows.ui.core.h
++++ b/mingw-w64-headers/include/windows.ui.core.h
+@@ -188,6 +188,23 @@ namespace ABI {
+ #endif /* __cplusplus */
+ #endif
+ 
++#ifndef ____x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_FWD_DEFINED__
++#define ____x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_FWD_DEFINED__
++typedef interface __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase;
++#ifdef __cplusplus
++#define __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase ABI::Windows::UI::Core::ICoreInputSourceBase
++namespace ABI {
++    namespace Windows {
++        namespace UI {
++            namespace Core {
++                interface ICoreInputSourceBase;
++            }
++        }
++    }
++}
++#endif /* __cplusplus */
++#endif
++
+ #ifndef ____x_ABI_CWindows_CUI_CCore_CICoreWindow_FWD_DEFINED__
+ #define ____x_ABI_CWindows_CUI_CCore_CICoreWindow_FWD_DEFINED__
+ typedef interface __x_ABI_CWindows_CUI_CCore_CICoreWindow __x_ABI_CWindows_CUI_CCore_CICoreWindow;
+@@ -562,6 +579,23 @@ typedef struct __x_ABI_CWindows_CUI_CCore_CCoreDispatcher __x_ABI_CWindows_CUI_C
+ #endif /* defined __cplusplus */
+ #endif /* defined ____x_ABI_CWindows_CUI_CCore_CCoreDispatcher_FWD_DEFINED__ */
+ 
++#ifndef ____x_ABI_CWindows_CUI_CCore_CCoreIndependentInputSource_FWD_DEFINED__
++#define ____x_ABI_CWindows_CUI_CCore_CCoreIndependentInputSource_FWD_DEFINED__
++#ifdef __cplusplus
++namespace ABI {
++    namespace Windows {
++        namespace UI {
++            namespace Core {
++                class CoreIndependentInputSource;
++            }
++        }
++    }
++}
++#else
++typedef struct __x_ABI_CWindows_CUI_CCore_CCoreIndependentInputSource __x_ABI_CWindows_CUI_CCore_CCoreIndependentInputSource;
++#endif /* defined __cplusplus */
++#endif /* defined ____x_ABI_CWindows_CUI_CCore_CCoreIndependentInputSource_FWD_DEFINED__ */
++
+ #ifndef ____x_ABI_CWindows_CUI_CCore_CCoreWindow_FWD_DEFINED__
+ #define ____x_ABI_CWindows_CUI_CCore_CCoreWindow_FWD_DEFINED__
+ #ifdef __cplusplus
+@@ -756,6 +790,14 @@ typedef interface __FITypedEventHandler_2_Windows__CUI__CCore__CCoreDispatcher_W
+ #endif /* __cplusplus */
+ #endif
+ 
++#ifndef ____FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_FWD_DEFINED__
++#define ____FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_FWD_DEFINED__
++typedef interface __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs;
++#ifdef __cplusplus
++#define __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs ABI::Windows::Foundation::ITypedEventHandler<IInspectable*,ABI::Windows::UI::Core::InputEnabledEventArgs* >
++#endif /* __cplusplus */
++#endif
++
+ #ifndef ____FITypedEventHandler_2_Windows__CUI__CCore__CCoreWindow_IInspectable_FWD_DEFINED__
+ #define ____FITypedEventHandler_2_Windows__CUI__CCore__CCoreWindow_IInspectable_FWD_DEFINED__
+ typedef interface __FITypedEventHandler_2_Windows__CUI__CCore__CCoreWindow_IInspectable __FITypedEventHandler_2_Windows__CUI__CCore__CCoreWindow_IInspectable;
+@@ -1047,6 +1089,44 @@ enum __x_ABI_CWindows_CUI_CCore_CCoreDispatcherPriority {
+ typedef enum __x_ABI_CWindows_CUI_CCore_CCoreDispatcherPriority __x_ABI_CWindows_CUI_CCore_CCoreDispatcherPriority;
+ #endif /* __cplusplus */
+ 
++#if WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000
++#ifndef ____x_ABI_CWindows_CUI_CCore_CCoreInputDeviceTypes_ENUM_DEFINED__
++#define ____x_ABI_CWindows_CUI_CCore_CCoreInputDeviceTypes_ENUM_DEFINED__
++#ifdef __cplusplus
++} /* extern "C" */
++namespace ABI {
++    namespace Windows {
++        namespace UI {
++            namespace Core {
++                enum CoreInputDeviceTypes {
++                    CoreInputDeviceTypes_None = 0x0,
++                    CoreInputDeviceTypes_Touch = 0x1,
++                    CoreInputDeviceTypes_Pen = 0x2,
++                    CoreInputDeviceTypes_Mouse = 0x4
++                };
++            }
++        }
++    }
++}
++extern "C" {
++#else
++enum __x_ABI_CWindows_CUI_CCore_CCoreInputDeviceTypes {
++    CoreInputDeviceTypes_None = 0x0,
++    CoreInputDeviceTypes_Touch = 0x1,
++    CoreInputDeviceTypes_Pen = 0x2,
++    CoreInputDeviceTypes_Mouse = 0x4
++};
++#ifdef WIDL_using_Windows_UI_Core
++#define CoreInputDeviceTypes __x_ABI_CWindows_CUI_CCore_CCoreInputDeviceTypes
++#endif /* WIDL_using_Windows_UI_Core */
++#endif
++
++#endif /* ____x_ABI_CWindows_CUI_CCore_CCoreInputDeviceTypes_ENUM_DEFINED__ */
++#endif /* WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000 */
++#ifndef __cplusplus
++typedef enum __x_ABI_CWindows_CUI_CCore_CCoreInputDeviceTypes __x_ABI_CWindows_CUI_CCore_CCoreInputDeviceTypes;
++#endif /* __cplusplus */
++
+ #if WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000
+ #ifndef ____x_ABI_CWindows_CUI_CCore_CCoreProcessEventsOption_ENUM_DEFINED__
+ #define ____x_ABI_CWindows_CUI_CCore_CCoreProcessEventsOption_ENUM_DEFINED__
+@@ -1427,6 +1507,23 @@ namespace ABI {
+ #endif /* __cplusplus */
+ #endif
+ 
++#ifndef ____x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_FWD_DEFINED__
++#define ____x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_FWD_DEFINED__
++typedef interface __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase;
++#ifdef __cplusplus
++#define __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase ABI::Windows::UI::Core::ICoreInputSourceBase
++namespace ABI {
++    namespace Windows {
++        namespace UI {
++            namespace Core {
++                interface ICoreInputSourceBase;
++            }
++        }
++    }
++}
++#endif /* __cplusplus */
++#endif
++
+ #ifndef ____x_ABI_CWindows_CUI_CCore_CICoreWindow_FWD_DEFINED__
+ #define ____x_ABI_CWindows_CUI_CCore_CICoreWindow_FWD_DEFINED__
+ typedef interface __x_ABI_CWindows_CUI_CCore_CICoreWindow __x_ABI_CWindows_CUI_CCore_CICoreWindow;
+@@ -3134,6 +3231,184 @@ static inline HRESULT __x_ABI_CWindows_CUI_CCore_CICoreDispatcher_RunIdleAsync(_
+ #endif  /* ____x_ABI_CWindows_CUI_CCore_CICoreDispatcher_INTERFACE_DEFINED__ */
+ #endif /* WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000 */
+ 
++/*****************************************************************************
++ * ICoreInputSourceBase interface
++ */
++#if WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000
++#ifndef ____x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_INTERFACE_DEFINED__
++#define ____x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_INTERFACE_DEFINED__
++
++DEFINE_GUID(IID___x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase, 0x9f488807, 0x4580, 0x4be8, 0xbe,0x68, 0x92,0xa9,0x31,0x17,0x13,0xbb);
++#if defined(__cplusplus) && !defined(CINTERFACE)
++} /* extern "C" */
++namespace ABI {
++    namespace Windows {
++        namespace UI {
++            namespace Core {
++                MIDL_INTERFACE("9f488807-4580-4be8-be68-92a9311713bb")
++                ICoreInputSourceBase : public IInspectable
++                {
++                    virtual HRESULT STDMETHODCALLTYPE get_Dispatcher(
++                        ABI::Windows::UI::Core::ICoreDispatcher **value) = 0;
++
++                    virtual HRESULT STDMETHODCALLTYPE get_IsInputEnabled(
++                        boolean *value) = 0;
++
++                    virtual HRESULT STDMETHODCALLTYPE put_IsInputEnabled(
++                        boolean value) = 0;
++
++                    virtual HRESULT STDMETHODCALLTYPE add_InputEnabled(
++                        ABI::Windows::Foundation::ITypedEventHandler<IInspectable*,ABI::Windows::UI::Core::InputEnabledEventArgs* > *handler,
++                        EventRegistrationToken *cookie) = 0;
++
++                    virtual HRESULT STDMETHODCALLTYPE remove_InputEnabled(
++                        EventRegistrationToken cookie) = 0;
++
++                };
++            }
++        }
++    }
++}
++extern "C" {
++#ifdef __CRT_UUID_DECL
++__CRT_UUID_DECL(__x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase, 0x9f488807, 0x4580, 0x4be8, 0xbe,0x68, 0x92,0xa9,0x31,0x17,0x13,0xbb)
++#endif
++#else
++typedef struct __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBaseVtbl {
++    BEGIN_INTERFACE
++
++    /*** IUnknown methods ***/
++    HRESULT (STDMETHODCALLTYPE *QueryInterface)(
++        __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase *This,
++        REFIID riid,
++        void **ppvObject);
++
++    ULONG (STDMETHODCALLTYPE *AddRef)(
++        __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase *This);
++
++    ULONG (STDMETHODCALLTYPE *Release)(
++        __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase *This);
++
++    /*** IInspectable methods ***/
++    HRESULT (STDMETHODCALLTYPE *GetIids)(
++        __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase *This,
++        ULONG *iidCount,
++        IID **iids);
++
++    HRESULT (STDMETHODCALLTYPE *GetRuntimeClassName)(
++        __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase *This,
++        HSTRING *className);
++
++    HRESULT (STDMETHODCALLTYPE *GetTrustLevel)(
++        __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase *This,
++        TrustLevel *trustLevel);
++
++    /*** ICoreInputSourceBase methods ***/
++    HRESULT (STDMETHODCALLTYPE *get_Dispatcher)(
++        __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase *This,
++        __x_ABI_CWindows_CUI_CCore_CICoreDispatcher **value);
++
++    HRESULT (STDMETHODCALLTYPE *get_IsInputEnabled)(
++        __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase *This,
++        boolean *value);
++
++    HRESULT (STDMETHODCALLTYPE *put_IsInputEnabled)(
++        __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase *This,
++        boolean value);
++
++    HRESULT (STDMETHODCALLTYPE *add_InputEnabled)(
++        __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase *This,
++        __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs *handler,
++        EventRegistrationToken *cookie);
++
++    HRESULT (STDMETHODCALLTYPE *remove_InputEnabled)(
++        __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase *This,
++        EventRegistrationToken cookie);
++
++    END_INTERFACE
++} __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBaseVtbl;
++
++interface __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase {
++    CONST_VTBL __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBaseVtbl* lpVtbl;
++};
++
++#ifdef COBJMACROS
++#ifndef WIDL_C_INLINE_WRAPPERS
++/*** IUnknown methods ***/
++#define __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_QueryInterface(This,riid,ppvObject) (This)->lpVtbl->QueryInterface(This,riid,ppvObject)
++#define __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_AddRef(This) (This)->lpVtbl->AddRef(This)
++#define __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_Release(This) (This)->lpVtbl->Release(This)
++/*** IInspectable methods ***/
++#define __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_GetIids(This,iidCount,iids) (This)->lpVtbl->GetIids(This,iidCount,iids)
++#define __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_GetRuntimeClassName(This,className) (This)->lpVtbl->GetRuntimeClassName(This,className)
++#define __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_GetTrustLevel(This,trustLevel) (This)->lpVtbl->GetTrustLevel(This,trustLevel)
++/*** ICoreInputSourceBase methods ***/
++#define __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_get_Dispatcher(This,value) (This)->lpVtbl->get_Dispatcher(This,value)
++#define __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_get_IsInputEnabled(This,value) (This)->lpVtbl->get_IsInputEnabled(This,value)
++#define __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_put_IsInputEnabled(This,value) (This)->lpVtbl->put_IsInputEnabled(This,value)
++#define __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_add_InputEnabled(This,handler,cookie) (This)->lpVtbl->add_InputEnabled(This,handler,cookie)
++#define __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_remove_InputEnabled(This,cookie) (This)->lpVtbl->remove_InputEnabled(This,cookie)
++#else
++/*** IUnknown methods ***/
++static inline HRESULT __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_QueryInterface(__x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase* This,REFIID riid,void **ppvObject) {
++    return This->lpVtbl->QueryInterface(This,riid,ppvObject);
++}
++static inline ULONG __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_AddRef(__x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase* This) {
++    return This->lpVtbl->AddRef(This);
++}
++static inline ULONG __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_Release(__x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase* This) {
++    return This->lpVtbl->Release(This);
++}
++/*** IInspectable methods ***/
++static inline HRESULT __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_GetIids(__x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase* This,ULONG *iidCount,IID **iids) {
++    return This->lpVtbl->GetIids(This,iidCount,iids);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_GetRuntimeClassName(__x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase* This,HSTRING *className) {
++    return This->lpVtbl->GetRuntimeClassName(This,className);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_GetTrustLevel(__x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase* This,TrustLevel *trustLevel) {
++    return This->lpVtbl->GetTrustLevel(This,trustLevel);
++}
++/*** ICoreInputSourceBase methods ***/
++static inline HRESULT __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_get_Dispatcher(__x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase* This,__x_ABI_CWindows_CUI_CCore_CICoreDispatcher **value) {
++    return This->lpVtbl->get_Dispatcher(This,value);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_get_IsInputEnabled(__x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase* This,boolean *value) {
++    return This->lpVtbl->get_IsInputEnabled(This,value);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_put_IsInputEnabled(__x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase* This,boolean value) {
++    return This->lpVtbl->put_IsInputEnabled(This,value);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_add_InputEnabled(__x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase* This,__FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs *handler,EventRegistrationToken *cookie) {
++    return This->lpVtbl->add_InputEnabled(This,handler,cookie);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_remove_InputEnabled(__x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase* This,EventRegistrationToken cookie) {
++    return This->lpVtbl->remove_InputEnabled(This,cookie);
++}
++#endif
++#ifdef WIDL_using_Windows_UI_Core
++#define IID_ICoreInputSourceBase IID___x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase
++#define ICoreInputSourceBaseVtbl __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBaseVtbl
++#define ICoreInputSourceBase __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase
++#define ICoreInputSourceBase_QueryInterface __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_QueryInterface
++#define ICoreInputSourceBase_AddRef __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_AddRef
++#define ICoreInputSourceBase_Release __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_Release
++#define ICoreInputSourceBase_GetIids __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_GetIids
++#define ICoreInputSourceBase_GetRuntimeClassName __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_GetRuntimeClassName
++#define ICoreInputSourceBase_GetTrustLevel __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_GetTrustLevel
++#define ICoreInputSourceBase_get_Dispatcher __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_get_Dispatcher
++#define ICoreInputSourceBase_get_IsInputEnabled __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_get_IsInputEnabled
++#define ICoreInputSourceBase_put_IsInputEnabled __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_put_IsInputEnabled
++#define ICoreInputSourceBase_add_InputEnabled __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_add_InputEnabled
++#define ICoreInputSourceBase_remove_InputEnabled __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_remove_InputEnabled
++#endif /* WIDL_using_Windows_UI_Core */
++#endif
++
++#endif
++
++#endif  /* ____x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase_INTERFACE_DEFINED__ */
++#endif /* WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000 */
++
+ /*****************************************************************************
+  * ICoreWindow interface
+  */
+@@ -6116,6 +6391,22 @@ extern const DECLSPEC_SELECTANY WCHAR RuntimeClass_Windows_UI_Core_CoreDispatche
+ #endif /* RUNTIMECLASS_Windows_UI_Core_CoreDispatcher_DEFINED */
+ #endif /* WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000 */
+ 
++/*
++ * Class Windows.UI.Core.CoreIndependentInputSource
++ */
++#if WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000
++#ifndef RUNTIMECLASS_Windows_UI_Core_CoreIndependentInputSource_DEFINED
++#define RUNTIMECLASS_Windows_UI_Core_CoreIndependentInputSource_DEFINED
++#if !defined(_MSC_VER) && !defined(__MINGW32__)
++static const WCHAR RuntimeClass_Windows_UI_Core_CoreIndependentInputSource[] = {'W','i','n','d','o','w','s','.','U','I','.','C','o','r','e','.','C','o','r','e','I','n','d','e','p','e','n','d','e','n','t','I','n','p','u','t','S','o','u','r','c','e',0};
++#elif defined(__GNUC__) && !defined(__cplusplus)
++const DECLSPEC_SELECTANY WCHAR RuntimeClass_Windows_UI_Core_CoreIndependentInputSource[] = L"Windows.UI.Core.CoreIndependentInputSource";
++#else
++extern const DECLSPEC_SELECTANY WCHAR RuntimeClass_Windows_UI_Core_CoreIndependentInputSource[] = {'W','i','n','d','o','w','s','.','U','I','.','C','o','r','e','.','C','o','r','e','I','n','d','e','p','e','n','d','e','n','t','I','n','p','u','t','S','o','u','r','c','e',0};
++#endif
++#endif /* RUNTIMECLASS_Windows_UI_Core_CoreIndependentInputSource_DEFINED */
++#endif /* WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000 */
++
+ /*
+  * Class Windows.UI.Core.CoreWindow
+  */
+@@ -6755,6 +7046,98 @@ static inline HRESULT __FITypedEventHandler_2_Windows__CUI__CCore__CCoreDispatch
+ 
+ #endif  /* ____FITypedEventHandler_2_Windows__CUI__CCore__CCoreDispatcher_Windows__CUI__CCore__CAcceleratorKeyEventArgs_INTERFACE_DEFINED__ */
+ 
++/*****************************************************************************
++ * ITypedEventHandler<IInspectable*,ABI::Windows::UI::Core::InputEnabledEventArgs* > interface
++ */
++#ifndef ____FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_INTERFACE_DEFINED__
++#define ____FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_INTERFACE_DEFINED__
++
++DEFINE_GUID(IID___FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs, 0xc9965f1c, 0x3641, 0x51b6, 0xb8,0x23, 0x04,0x8e,0xc3,0x62,0x8f,0xb0);
++#if defined(__cplusplus) && !defined(CINTERFACE)
++} /* extern "C" */
++namespace ABI {
++    namespace Windows {
++        namespace Foundation {
++            template<>
++            MIDL_INTERFACE("c9965f1c-3641-51b6-b823-048ec3628fb0")
++            ITypedEventHandler<IInspectable*,ABI::Windows::UI::Core::InputEnabledEventArgs* > : ITypedEventHandler_impl<IInspectable*, ABI::Windows::Foundation::Internal::AggregateType<ABI::Windows::UI::Core::InputEnabledEventArgs*, ABI::Windows::UI::Core::IInputEnabledEventArgs* > >
++            {
++            };
++        }
++    }
++}
++extern "C" {
++#ifdef __CRT_UUID_DECL
++__CRT_UUID_DECL(__FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs, 0xc9965f1c, 0x3641, 0x51b6, 0xb8,0x23, 0x04,0x8e,0xc3,0x62,0x8f,0xb0)
++#endif
++#else
++typedef struct __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgsVtbl {
++    BEGIN_INTERFACE
++
++    /*** IUnknown methods ***/
++    HRESULT (STDMETHODCALLTYPE *QueryInterface)(
++        __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs *This,
++        REFIID riid,
++        void **ppvObject);
++
++    ULONG (STDMETHODCALLTYPE *AddRef)(
++        __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs *This);
++
++    ULONG (STDMETHODCALLTYPE *Release)(
++        __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs *This);
++
++    /*** ITypedEventHandler<IInspectable*,ABI::Windows::UI::Core::InputEnabledEventArgs* > methods ***/
++    HRESULT (STDMETHODCALLTYPE *Invoke)(
++        __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs *This,
++        IInspectable *sender,
++        __x_ABI_CWindows_CUI_CCore_CIInputEnabledEventArgs *args);
++
++    END_INTERFACE
++} __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgsVtbl;
++
++interface __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs {
++    CONST_VTBL __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgsVtbl* lpVtbl;
++};
++
++#ifdef COBJMACROS
++#ifndef WIDL_C_INLINE_WRAPPERS
++/*** IUnknown methods ***/
++#define __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_QueryInterface(This,riid,ppvObject) (This)->lpVtbl->QueryInterface(This,riid,ppvObject)
++#define __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_AddRef(This) (This)->lpVtbl->AddRef(This)
++#define __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_Release(This) (This)->lpVtbl->Release(This)
++/*** ITypedEventHandler<IInspectable*,ABI::Windows::UI::Core::InputEnabledEventArgs* > methods ***/
++#define __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_Invoke(This,sender,args) (This)->lpVtbl->Invoke(This,sender,args)
++#else
++/*** IUnknown methods ***/
++static inline HRESULT __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_QueryInterface(__FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs* This,REFIID riid,void **ppvObject) {
++    return This->lpVtbl->QueryInterface(This,riid,ppvObject);
++}
++static inline ULONG __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_AddRef(__FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs* This) {
++    return This->lpVtbl->AddRef(This);
++}
++static inline ULONG __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_Release(__FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs* This) {
++    return This->lpVtbl->Release(This);
++}
++/*** ITypedEventHandler<IInspectable*,ABI::Windows::UI::Core::InputEnabledEventArgs* > methods ***/
++static inline HRESULT __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_Invoke(__FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs* This,IInspectable *sender,__x_ABI_CWindows_CUI_CCore_CIInputEnabledEventArgs *args) {
++    return This->lpVtbl->Invoke(This,sender,args);
++}
++#endif
++#ifdef WIDL_using_Windows_Foundation
++#define IID_ITypedEventHandler_IInspectable_InputEnabledEventArgs IID___FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs
++#define ITypedEventHandler_IInspectable_InputEnabledEventArgsVtbl __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgsVtbl
++#define ITypedEventHandler_IInspectable_InputEnabledEventArgs __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs
++#define ITypedEventHandler_IInspectable_InputEnabledEventArgs_QueryInterface __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_QueryInterface
++#define ITypedEventHandler_IInspectable_InputEnabledEventArgs_AddRef __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_AddRef
++#define ITypedEventHandler_IInspectable_InputEnabledEventArgs_Release __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_Release
++#define ITypedEventHandler_IInspectable_InputEnabledEventArgs_Invoke __FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_Invoke
++#endif /* WIDL_using_Windows_Foundation */
++#endif
++
++#endif
++
++#endif  /* ____FITypedEventHandler_2_IInspectable_Windows__CUI__CCore__CInputEnabledEventArgs_INTERFACE_DEFINED__ */
++
+ /*****************************************************************************
+  * ITypedEventHandler<ABI::Windows::UI::Core::CoreWindow*,IInspectable* > interface
+  */
+diff --git a/mingw-w64-headers/include/windows.ui.core.idl b/mingw-w64-headers/include/windows.ui.core.idl
+index 68159d7..4a8b848 100644
+--- a/mingw-w64-headers/include/windows.ui.core.idl
++++ b/mingw-w64-headers/include/windows.ui.core.idl
+@@ -46,6 +46,7 @@ namespace Windows.UI.Core {
+     typedef enum CoreAcceleratorKeyEventType CoreAcceleratorKeyEventType;
+     typedef enum CoreCursorType CoreCursorType;
+     typedef enum CoreDispatcherPriority CoreDispatcherPriority;
++    typedef enum CoreInputDeviceTypes CoreInputDeviceTypes;
+     typedef enum CoreProcessEventsOption CoreProcessEventsOption;
+     typedef enum CoreVirtualKeyStates CoreVirtualKeyStates;
+     typedef enum CoreWindowActivationMode CoreWindowActivationMode;
+@@ -64,6 +65,7 @@ namespace Windows.UI.Core {
+     interface ICoreDispatcher;
+     interface ICoreDispatcher2;
+     interface ICoreDispatcherWithTaskPriority;
++    interface ICoreInputSourceBase;
+     interface ICoreWindow;
+     interface ICoreWindow2;
+     interface ICoreWindow3;
+@@ -87,6 +89,7 @@ namespace Windows.UI.Core {
+     runtimeclass ClosestInteractiveBoundsRequestedEventArgs;
+     runtimeclass CoreCursor;
+     runtimeclass CoreDispatcher;
++    runtimeclass CoreIndependentInputSource;
+     runtimeclass CoreWindow;
+     runtimeclass CoreWindowEventArgs;
+     runtimeclass IdleDispatchedHandlerArgs;
+@@ -100,6 +103,7 @@ namespace Windows.UI.Core {
+ 
+     declare {
+         interface Windows.Foundation.TypedEventHandler<Windows.UI.Core.CoreDispatcher *, Windows.UI.Core.AcceleratorKeyEventArgs *>;
++        interface Windows.Foundation.TypedEventHandler<IInspectable *, Windows.UI.Core.InputEnabledEventArgs *>;
+         interface Windows.Foundation.TypedEventHandler<Windows.UI.Core.CoreWindow *, IInspectable *>;
+         interface Windows.Foundation.TypedEventHandler<Windows.UI.Core.CoreWindow *, Windows.UI.Core.AutomationProviderRequestedEventArgs *>;
+         interface Windows.Foundation.TypedEventHandler<Windows.UI.Core.CoreWindow *, Windows.UI.Core.CharacterReceivedEventArgs *>;
+@@ -167,6 +171,18 @@ namespace Windows.UI.Core {
+         High   =  1,
+     };
+ 
++    [
++        contract(Windows.Foundation.UniversalApiContract, 1.0),
++        flags
++    ]
++    enum CoreInputDeviceTypes
++    {
++        None  = 0x0,
++        Touch = 0x1,
++        Pen   = 0x2,
++        Mouse = 0x4
++    };
++
+     [
+         contract(Windows.Foundation.UniversalApiContract, 1.0)
+     ]
+@@ -349,6 +365,19 @@ namespace Windows.UI.Core {
+         HRESULT RunIdleAsync([in] Windows.UI.Core.IdleDispatchedHandler *callback, [out, retval] Windows.Foundation.IAsyncAction **action);
+     }
+ 
++    [
++        contract(Windows.Foundation.UniversalApiContract, 1.0),
++        uuid(9f488807-4580-4be8-be68-92a9311713bb)
++    ]
++    interface ICoreInputSourceBase : IInspectable
++    {
++        [propget] HRESULT Dispatcher([out, retval] Windows.UI.Core.CoreDispatcher **value);
++        [propget] HRESULT IsInputEnabled([out, retval] boolean *value);
++        [propput] HRESULT IsInputEnabled([in] boolean value);
++        [eventadd] HRESULT InputEnabled([in] Windows.Foundation.TypedEventHandler<IInspectable *, Windows.UI.Core.InputEnabledEventArgs *> *handler, [out, retval] EventRegistrationToken *cookie);
++        [eventremove] HRESULT InputEnabled([in] EventRegistrationToken cookie);
++    }
++
+     [
+         contract(Windows.Foundation.UniversalApiContract, 1.0),
+         uuid(79b9d5f2-879e-4b89-b798-79e47598030c)
+@@ -642,6 +671,18 @@ namespace Windows.UI.Core {
+         /* [contract(Windows.Foundation.UniversalApiContract, 1.0)] interface Windows.UI.Core.ICoreDispatcher2; */
+     }
+ 
++    [
++        contract(Windows.Foundation.UniversalApiContract, 1.0),
++        marshaling_behavior(agile)
++    ]
++    runtimeclass CoreIndependentInputSource
++    {
++        [default] interface Windows.UI.Core.ICoreInputSourceBase;
++        /* interface Windows.UI.Core.ICorePointerInputSource; */
++        /* [contract(Windows.Foundation.UniversalApiContract, 6.0)] interface Windows.UI.Core.ICorePointerInputSource2; */
++        /* [contract(Windows.Foundation.UniversalApiContract, 13.0)] interface Windows.UI.Core.ICorePointerRedirector; */
++    }
++
+     [
+         contract(Windows.Foundation.UniversalApiContract, 1.0),
+         marshaling_behavior(standard),
+diff --git a/mingw-w64-headers/include/windows.ui.xaml.controls.h b/mingw-w64-headers/include/windows.ui.xaml.controls.h
+new file mode 100644
+index 0000000..b296a65
+--- /dev/null
++++ b/mingw-w64-headers/include/windows.ui.xaml.controls.h
+@@ -0,0 +1,754 @@
++/*** Autogenerated by WIDL 11.20 from include/windows.ui.xaml.controls.idl - Do not edit ***/
++
++#ifdef _WIN32
++#ifndef __REQUIRED_RPCNDR_H_VERSION__
++#define __REQUIRED_RPCNDR_H_VERSION__ 475
++#endif
++#include <rpc.h>
++#include <rpcndr.h>
++#endif
++
++#ifndef COM_NO_WINDOWS_H
++#include <windows.h>
++#include <ole2.h>
++#endif
++
++#ifndef __windows_ui_xaml_controls_h__
++#define __windows_ui_xaml_controls_h__
++
++/* Forward declarations */
++
++#ifndef ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_FWD_DEFINED__
++#define ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_FWD_DEFINED__
++typedef interface __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel;
++#ifdef __cplusplus
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel ABI::Windows::UI::Xaml::Controls::ISwapChainPanel
++namespace ABI {
++    namespace Windows {
++        namespace UI {
++            namespace Xaml {
++                namespace Controls {
++                    interface ISwapChainPanel;
++                }
++            }
++        }
++    }
++}
++#endif /* __cplusplus */
++#endif
++
++#ifndef ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_FWD_DEFINED__
++#define ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_FWD_DEFINED__
++typedef interface __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory;
++#ifdef __cplusplus
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory ABI::Windows::UI::Xaml::Controls::ISwapChainPanelFactory
++namespace ABI {
++    namespace Windows {
++        namespace UI {
++            namespace Xaml {
++                namespace Controls {
++                    interface ISwapChainPanelFactory;
++                }
++            }
++        }
++    }
++}
++#endif /* __cplusplus */
++#endif
++
++#ifndef ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_FWD_DEFINED__
++#define ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_FWD_DEFINED__
++typedef interface __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics;
++#ifdef __cplusplus
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics ABI::Windows::UI::Xaml::Controls::ISwapChainPanelStatics
++namespace ABI {
++    namespace Windows {
++        namespace UI {
++            namespace Xaml {
++                namespace Controls {
++                    interface ISwapChainPanelStatics;
++                }
++            }
++        }
++    }
++}
++#endif /* __cplusplus */
++#endif
++
++#ifndef ____x_ABI_CWindows_CUI_CXaml_CControls_CSwapChainPanel_FWD_DEFINED__
++#define ____x_ABI_CWindows_CUI_CXaml_CControls_CSwapChainPanel_FWD_DEFINED__
++#ifdef __cplusplus
++namespace ABI {
++    namespace Windows {
++        namespace UI {
++            namespace Xaml {
++                namespace Controls {
++                    class SwapChainPanel;
++                }
++            }
++        }
++    }
++}
++#else
++typedef struct __x_ABI_CWindows_CUI_CXaml_CControls_CSwapChainPanel __x_ABI_CWindows_CUI_CXaml_CControls_CSwapChainPanel;
++#endif /* defined __cplusplus */
++#endif /* defined ____x_ABI_CWindows_CUI_CXaml_CControls_CSwapChainPanel_FWD_DEFINED__ */
++
++#ifndef ____FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_FWD_DEFINED__
++#define ____FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_FWD_DEFINED__
++typedef interface __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable;
++#ifdef __cplusplus
++#define __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable ABI::Windows::Foundation::ITypedEventHandler<ABI::Windows::UI::Xaml::Controls::SwapChainPanel*,IInspectable* >
++#endif /* __cplusplus */
++#endif
++
++/* Headers for imported files */
++
++#include <inspectable.h>
++#include <eventtoken.h>
++#include <windowscontracts.h>
++#include <windows.foundation.h>
++#include <windows.ui.core.h>
++#include <windows.ui.xaml.h>
++
++#ifdef __cplusplus
++extern "C" {
++#endif
++
++#ifndef ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_FWD_DEFINED__
++#define ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_FWD_DEFINED__
++typedef interface __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel;
++#ifdef __cplusplus
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel ABI::Windows::UI::Xaml::Controls::ISwapChainPanel
++namespace ABI {
++    namespace Windows {
++        namespace UI {
++            namespace Xaml {
++                namespace Controls {
++                    interface ISwapChainPanel;
++                }
++            }
++        }
++    }
++}
++#endif /* __cplusplus */
++#endif
++
++#ifndef ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_FWD_DEFINED__
++#define ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_FWD_DEFINED__
++typedef interface __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory;
++#ifdef __cplusplus
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory ABI::Windows::UI::Xaml::Controls::ISwapChainPanelFactory
++namespace ABI {
++    namespace Windows {
++        namespace UI {
++            namespace Xaml {
++                namespace Controls {
++                    interface ISwapChainPanelFactory;
++                }
++            }
++        }
++    }
++}
++#endif /* __cplusplus */
++#endif
++
++#ifndef ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_FWD_DEFINED__
++#define ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_FWD_DEFINED__
++typedef interface __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics;
++#ifdef __cplusplus
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics ABI::Windows::UI::Xaml::Controls::ISwapChainPanelStatics
++namespace ABI {
++    namespace Windows {
++        namespace UI {
++            namespace Xaml {
++                namespace Controls {
++                    interface ISwapChainPanelStatics;
++                }
++            }
++        }
++    }
++}
++#endif /* __cplusplus */
++#endif
++
++/*****************************************************************************
++ * ISwapChainPanel interface
++ */
++#if !defined(WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION)
++#define WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION 0xe0000
++#endif // defined(WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION)
++
++#if WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000
++#ifndef ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_INTERFACE_DEFINED__
++#define ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_INTERFACE_DEFINED__
++
++DEFINE_GUID(IID___x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel, 0xc589644f, 0xeba8, 0x427a, 0xb7,0x5a, 0x9f,0x1f,0x93,0xa1,0x1a,0xe9);
++#if defined(__cplusplus) && !defined(CINTERFACE)
++} /* extern "C" */
++namespace ABI {
++    namespace Windows {
++        namespace UI {
++            namespace Xaml {
++                namespace Controls {
++                    MIDL_INTERFACE("c589644f-eba8-427a-b75a-9f1f93a11ae9")
++                    ISwapChainPanel : public IInspectable
++                    {
++                        virtual HRESULT STDMETHODCALLTYPE get_CompositionScaleX(
++                            FLOAT *value) = 0;
++
++                        virtual HRESULT STDMETHODCALLTYPE get_CompositionScaleY(
++                            FLOAT *value) = 0;
++
++                        virtual HRESULT STDMETHODCALLTYPE add_CompositionScaleChanged(
++                            ABI::Windows::Foundation::ITypedEventHandler<ABI::Windows::UI::Xaml::Controls::SwapChainPanel*,IInspectable* > *handler,
++                            EventRegistrationToken *token) = 0;
++
++                        virtual HRESULT STDMETHODCALLTYPE remove_CompositionScaleChanged(
++                            EventRegistrationToken token) = 0;
++
++                        virtual HRESULT STDMETHODCALLTYPE CreateCoreIndependentInputSource(
++                            ABI::Windows::UI::Core::CoreInputDeviceTypes device_types,
++                            ABI::Windows::UI::Core::ICoreInputSourceBase **result) = 0;
++
++                    };
++                }
++            }
++        }
++    }
++}
++extern "C" {
++#ifdef __CRT_UUID_DECL
++__CRT_UUID_DECL(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel, 0xc589644f, 0xeba8, 0x427a, 0xb7,0x5a, 0x9f,0x1f,0x93,0xa1,0x1a,0xe9)
++#endif
++#else
++typedef struct __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelVtbl {
++    BEGIN_INTERFACE
++
++    /*** IUnknown methods ***/
++    HRESULT (STDMETHODCALLTYPE *QueryInterface)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel *This,
++        REFIID riid,
++        void **ppvObject);
++
++    ULONG (STDMETHODCALLTYPE *AddRef)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel *This);
++
++    ULONG (STDMETHODCALLTYPE *Release)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel *This);
++
++    /*** IInspectable methods ***/
++    HRESULT (STDMETHODCALLTYPE *GetIids)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel *This,
++        ULONG *iidCount,
++        IID **iids);
++
++    HRESULT (STDMETHODCALLTYPE *GetRuntimeClassName)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel *This,
++        HSTRING *className);
++
++    HRESULT (STDMETHODCALLTYPE *GetTrustLevel)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel *This,
++        TrustLevel *trustLevel);
++
++    /*** ISwapChainPanel methods ***/
++    HRESULT (STDMETHODCALLTYPE *get_CompositionScaleX)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel *This,
++        FLOAT *value);
++
++    HRESULT (STDMETHODCALLTYPE *get_CompositionScaleY)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel *This,
++        FLOAT *value);
++
++    HRESULT (STDMETHODCALLTYPE *add_CompositionScaleChanged)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel *This,
++        __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable *handler,
++        EventRegistrationToken *token);
++
++    HRESULT (STDMETHODCALLTYPE *remove_CompositionScaleChanged)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel *This,
++        EventRegistrationToken token);
++
++    HRESULT (STDMETHODCALLTYPE *CreateCoreIndependentInputSource)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel *This,
++        __x_ABI_CWindows_CUI_CCore_CCoreInputDeviceTypes device_types,
++        __x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase **result);
++
++    END_INTERFACE
++} __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelVtbl;
++
++interface __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel {
++    CONST_VTBL __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelVtbl* lpVtbl;
++};
++
++#ifdef COBJMACROS
++#ifndef WIDL_C_INLINE_WRAPPERS
++/*** IUnknown methods ***/
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_QueryInterface(This,riid,ppvObject) (This)->lpVtbl->QueryInterface(This,riid,ppvObject)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_AddRef(This) (This)->lpVtbl->AddRef(This)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_Release(This) (This)->lpVtbl->Release(This)
++/*** IInspectable methods ***/
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_GetIids(This,iidCount,iids) (This)->lpVtbl->GetIids(This,iidCount,iids)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_GetRuntimeClassName(This,className) (This)->lpVtbl->GetRuntimeClassName(This,className)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_GetTrustLevel(This,trustLevel) (This)->lpVtbl->GetTrustLevel(This,trustLevel)
++/*** ISwapChainPanel methods ***/
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_get_CompositionScaleX(This,value) (This)->lpVtbl->get_CompositionScaleX(This,value)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_get_CompositionScaleY(This,value) (This)->lpVtbl->get_CompositionScaleY(This,value)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_add_CompositionScaleChanged(This,handler,token) (This)->lpVtbl->add_CompositionScaleChanged(This,handler,token)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_remove_CompositionScaleChanged(This,token) (This)->lpVtbl->remove_CompositionScaleChanged(This,token)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_CreateCoreIndependentInputSource(This,device_types,result) (This)->lpVtbl->CreateCoreIndependentInputSource(This,device_types,result)
++#else
++/*** IUnknown methods ***/
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_QueryInterface(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel* This,REFIID riid,void **ppvObject) {
++    return This->lpVtbl->QueryInterface(This,riid,ppvObject);
++}
++static inline ULONG __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_AddRef(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel* This) {
++    return This->lpVtbl->AddRef(This);
++}
++static inline ULONG __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_Release(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel* This) {
++    return This->lpVtbl->Release(This);
++}
++/*** IInspectable methods ***/
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_GetIids(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel* This,ULONG *iidCount,IID **iids) {
++    return This->lpVtbl->GetIids(This,iidCount,iids);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_GetRuntimeClassName(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel* This,HSTRING *className) {
++    return This->lpVtbl->GetRuntimeClassName(This,className);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_GetTrustLevel(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel* This,TrustLevel *trustLevel) {
++    return This->lpVtbl->GetTrustLevel(This,trustLevel);
++}
++/*** ISwapChainPanel methods ***/
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_get_CompositionScaleX(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel* This,FLOAT *value) {
++    return This->lpVtbl->get_CompositionScaleX(This,value);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_get_CompositionScaleY(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel* This,FLOAT *value) {
++    return This->lpVtbl->get_CompositionScaleY(This,value);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_add_CompositionScaleChanged(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel* This,__FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable *handler,EventRegistrationToken *token) {
++    return This->lpVtbl->add_CompositionScaleChanged(This,handler,token);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_remove_CompositionScaleChanged(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel* This,EventRegistrationToken token) {
++    return This->lpVtbl->remove_CompositionScaleChanged(This,token);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_CreateCoreIndependentInputSource(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel* This,__x_ABI_CWindows_CUI_CCore_CCoreInputDeviceTypes device_types,__x_ABI_CWindows_CUI_CCore_CICoreInputSourceBase **result) {
++    return This->lpVtbl->CreateCoreIndependentInputSource(This,device_types,result);
++}
++#endif
++#ifdef WIDL_using_Windows_UI_Xaml_Controls
++#define IID_ISwapChainPanel IID___x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel
++#define ISwapChainPanelVtbl __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelVtbl
++#define ISwapChainPanel __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel
++#define ISwapChainPanel_QueryInterface __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_QueryInterface
++#define ISwapChainPanel_AddRef __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_AddRef
++#define ISwapChainPanel_Release __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_Release
++#define ISwapChainPanel_GetIids __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_GetIids
++#define ISwapChainPanel_GetRuntimeClassName __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_GetRuntimeClassName
++#define ISwapChainPanel_GetTrustLevel __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_GetTrustLevel
++#define ISwapChainPanel_get_CompositionScaleX __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_get_CompositionScaleX
++#define ISwapChainPanel_get_CompositionScaleY __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_get_CompositionScaleY
++#define ISwapChainPanel_add_CompositionScaleChanged __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_add_CompositionScaleChanged
++#define ISwapChainPanel_remove_CompositionScaleChanged __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_remove_CompositionScaleChanged
++#define ISwapChainPanel_CreateCoreIndependentInputSource __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_CreateCoreIndependentInputSource
++#endif /* WIDL_using_Windows_UI_Xaml_Controls */
++#endif
++
++#endif
++
++#endif  /* ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel_INTERFACE_DEFINED__ */
++#endif /* WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000 */
++
++/*****************************************************************************
++ * ISwapChainPanelFactory interface
++ */
++#if WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000
++#ifndef ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_INTERFACE_DEFINED__
++#define ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_INTERFACE_DEFINED__
++
++DEFINE_GUID(IID___x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory, 0xf38f8d7f, 0x1a48, 0x49cb, 0x86,0xd2, 0x10,0xea,0xaa,0xf6,0xfd,0x70);
++#if defined(__cplusplus) && !defined(CINTERFACE)
++} /* extern "C" */
++namespace ABI {
++    namespace Windows {
++        namespace UI {
++            namespace Xaml {
++                namespace Controls {
++                    MIDL_INTERFACE("f38f8d7f-1a48-49cb-86d2-10eaaaf6fd70")
++                    ISwapChainPanelFactory : public IInspectable
++                    {
++                        virtual HRESULT STDMETHODCALLTYPE CreateInstance(
++                            IInspectable *base_interface,
++                            IInspectable **inner_interface,
++                            ABI::Windows::UI::Xaml::Controls::ISwapChainPanel **value) = 0;
++
++                    };
++                }
++            }
++        }
++    }
++}
++extern "C" {
++#ifdef __CRT_UUID_DECL
++__CRT_UUID_DECL(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory, 0xf38f8d7f, 0x1a48, 0x49cb, 0x86,0xd2, 0x10,0xea,0xaa,0xf6,0xfd,0x70)
++#endif
++#else
++typedef struct __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactoryVtbl {
++    BEGIN_INTERFACE
++
++    /*** IUnknown methods ***/
++    HRESULT (STDMETHODCALLTYPE *QueryInterface)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory *This,
++        REFIID riid,
++        void **ppvObject);
++
++    ULONG (STDMETHODCALLTYPE *AddRef)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory *This);
++
++    ULONG (STDMETHODCALLTYPE *Release)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory *This);
++
++    /*** IInspectable methods ***/
++    HRESULT (STDMETHODCALLTYPE *GetIids)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory *This,
++        ULONG *iidCount,
++        IID **iids);
++
++    HRESULT (STDMETHODCALLTYPE *GetRuntimeClassName)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory *This,
++        HSTRING *className);
++
++    HRESULT (STDMETHODCALLTYPE *GetTrustLevel)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory *This,
++        TrustLevel *trustLevel);
++
++    /*** ISwapChainPanelFactory methods ***/
++    HRESULT (STDMETHODCALLTYPE *CreateInstance)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory *This,
++        IInspectable *base_interface,
++        IInspectable **inner_interface,
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel **value);
++
++    END_INTERFACE
++} __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactoryVtbl;
++
++interface __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory {
++    CONST_VTBL __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactoryVtbl* lpVtbl;
++};
++
++#ifdef COBJMACROS
++#ifndef WIDL_C_INLINE_WRAPPERS
++/*** IUnknown methods ***/
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_QueryInterface(This,riid,ppvObject) (This)->lpVtbl->QueryInterface(This,riid,ppvObject)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_AddRef(This) (This)->lpVtbl->AddRef(This)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_Release(This) (This)->lpVtbl->Release(This)
++/*** IInspectable methods ***/
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_GetIids(This,iidCount,iids) (This)->lpVtbl->GetIids(This,iidCount,iids)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_GetRuntimeClassName(This,className) (This)->lpVtbl->GetRuntimeClassName(This,className)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_GetTrustLevel(This,trustLevel) (This)->lpVtbl->GetTrustLevel(This,trustLevel)
++/*** ISwapChainPanelFactory methods ***/
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_CreateInstance(This,base_interface,inner_interface,value) (This)->lpVtbl->CreateInstance(This,base_interface,inner_interface,value)
++#else
++/*** IUnknown methods ***/
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_QueryInterface(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory* This,REFIID riid,void **ppvObject) {
++    return This->lpVtbl->QueryInterface(This,riid,ppvObject);
++}
++static inline ULONG __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_AddRef(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory* This) {
++    return This->lpVtbl->AddRef(This);
++}
++static inline ULONG __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_Release(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory* This) {
++    return This->lpVtbl->Release(This);
++}
++/*** IInspectable methods ***/
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_GetIids(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory* This,ULONG *iidCount,IID **iids) {
++    return This->lpVtbl->GetIids(This,iidCount,iids);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_GetRuntimeClassName(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory* This,HSTRING *className) {
++    return This->lpVtbl->GetRuntimeClassName(This,className);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_GetTrustLevel(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory* This,TrustLevel *trustLevel) {
++    return This->lpVtbl->GetTrustLevel(This,trustLevel);
++}
++/*** ISwapChainPanelFactory methods ***/
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_CreateInstance(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory* This,IInspectable *base_interface,IInspectable **inner_interface,__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel **value) {
++    return This->lpVtbl->CreateInstance(This,base_interface,inner_interface,value);
++}
++#endif
++#ifdef WIDL_using_Windows_UI_Xaml_Controls
++#define IID_ISwapChainPanelFactory IID___x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory
++#define ISwapChainPanelFactoryVtbl __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactoryVtbl
++#define ISwapChainPanelFactory __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory
++#define ISwapChainPanelFactory_QueryInterface __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_QueryInterface
++#define ISwapChainPanelFactory_AddRef __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_AddRef
++#define ISwapChainPanelFactory_Release __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_Release
++#define ISwapChainPanelFactory_GetIids __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_GetIids
++#define ISwapChainPanelFactory_GetRuntimeClassName __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_GetRuntimeClassName
++#define ISwapChainPanelFactory_GetTrustLevel __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_GetTrustLevel
++#define ISwapChainPanelFactory_CreateInstance __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_CreateInstance
++#endif /* WIDL_using_Windows_UI_Xaml_Controls */
++#endif
++
++#endif
++
++#endif  /* ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelFactory_INTERFACE_DEFINED__ */
++#endif /* WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000 */
++
++/*****************************************************************************
++ * ISwapChainPanelStatics interface
++ */
++#if WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000
++#ifndef ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_INTERFACE_DEFINED__
++#define ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_INTERFACE_DEFINED__
++
++DEFINE_GUID(IID___x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics, 0xf89c0297, 0xeea8, 0x498c, 0x99,0xc4, 0x25,0x7e,0x36,0x60,0xdf,0x7e);
++#if defined(__cplusplus) && !defined(CINTERFACE)
++} /* extern "C" */
++namespace ABI {
++    namespace Windows {
++        namespace UI {
++            namespace Xaml {
++                namespace Controls {
++                    MIDL_INTERFACE("f89c0297-eea8-498c-99c4-257e3660df7e")
++                    ISwapChainPanelStatics : public IInspectable
++                    {
++                        virtual HRESULT STDMETHODCALLTYPE get_CompositionScaleXProperty(
++                            ABI::Windows::UI::Xaml::IDependencyProperty **value) = 0;
++
++                        virtual HRESULT STDMETHODCALLTYPE get_CompositionScaleYProperty(
++                            ABI::Windows::UI::Xaml::IDependencyProperty **value) = 0;
++
++                    };
++                }
++            }
++        }
++    }
++}
++extern "C" {
++#ifdef __CRT_UUID_DECL
++__CRT_UUID_DECL(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics, 0xf89c0297, 0xeea8, 0x498c, 0x99,0xc4, 0x25,0x7e,0x36,0x60,0xdf,0x7e)
++#endif
++#else
++typedef struct __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStaticsVtbl {
++    BEGIN_INTERFACE
++
++    /*** IUnknown methods ***/
++    HRESULT (STDMETHODCALLTYPE *QueryInterface)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics *This,
++        REFIID riid,
++        void **ppvObject);
++
++    ULONG (STDMETHODCALLTYPE *AddRef)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics *This);
++
++    ULONG (STDMETHODCALLTYPE *Release)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics *This);
++
++    /*** IInspectable methods ***/
++    HRESULT (STDMETHODCALLTYPE *GetIids)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics *This,
++        ULONG *iidCount,
++        IID **iids);
++
++    HRESULT (STDMETHODCALLTYPE *GetRuntimeClassName)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics *This,
++        HSTRING *className);
++
++    HRESULT (STDMETHODCALLTYPE *GetTrustLevel)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics *This,
++        TrustLevel *trustLevel);
++
++    /*** ISwapChainPanelStatics methods ***/
++    HRESULT (STDMETHODCALLTYPE *get_CompositionScaleXProperty)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics *This,
++        __x_ABI_CWindows_CUI_CXaml_CIDependencyProperty **value);
++
++    HRESULT (STDMETHODCALLTYPE *get_CompositionScaleYProperty)(
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics *This,
++        __x_ABI_CWindows_CUI_CXaml_CIDependencyProperty **value);
++
++    END_INTERFACE
++} __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStaticsVtbl;
++
++interface __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics {
++    CONST_VTBL __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStaticsVtbl* lpVtbl;
++};
++
++#ifdef COBJMACROS
++#ifndef WIDL_C_INLINE_WRAPPERS
++/*** IUnknown methods ***/
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_QueryInterface(This,riid,ppvObject) (This)->lpVtbl->QueryInterface(This,riid,ppvObject)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_AddRef(This) (This)->lpVtbl->AddRef(This)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_Release(This) (This)->lpVtbl->Release(This)
++/*** IInspectable methods ***/
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_GetIids(This,iidCount,iids) (This)->lpVtbl->GetIids(This,iidCount,iids)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_GetRuntimeClassName(This,className) (This)->lpVtbl->GetRuntimeClassName(This,className)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_GetTrustLevel(This,trustLevel) (This)->lpVtbl->GetTrustLevel(This,trustLevel)
++/*** ISwapChainPanelStatics methods ***/
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_get_CompositionScaleXProperty(This,value) (This)->lpVtbl->get_CompositionScaleXProperty(This,value)
++#define __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_get_CompositionScaleYProperty(This,value) (This)->lpVtbl->get_CompositionScaleYProperty(This,value)
++#else
++/*** IUnknown methods ***/
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_QueryInterface(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics* This,REFIID riid,void **ppvObject) {
++    return This->lpVtbl->QueryInterface(This,riid,ppvObject);
++}
++static inline ULONG __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_AddRef(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics* This) {
++    return This->lpVtbl->AddRef(This);
++}
++static inline ULONG __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_Release(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics* This) {
++    return This->lpVtbl->Release(This);
++}
++/*** IInspectable methods ***/
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_GetIids(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics* This,ULONG *iidCount,IID **iids) {
++    return This->lpVtbl->GetIids(This,iidCount,iids);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_GetRuntimeClassName(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics* This,HSTRING *className) {
++    return This->lpVtbl->GetRuntimeClassName(This,className);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_GetTrustLevel(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics* This,TrustLevel *trustLevel) {
++    return This->lpVtbl->GetTrustLevel(This,trustLevel);
++}
++/*** ISwapChainPanelStatics methods ***/
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_get_CompositionScaleXProperty(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics* This,__x_ABI_CWindows_CUI_CXaml_CIDependencyProperty **value) {
++    return This->lpVtbl->get_CompositionScaleXProperty(This,value);
++}
++static inline HRESULT __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_get_CompositionScaleYProperty(__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics* This,__x_ABI_CWindows_CUI_CXaml_CIDependencyProperty **value) {
++    return This->lpVtbl->get_CompositionScaleYProperty(This,value);
++}
++#endif
++#ifdef WIDL_using_Windows_UI_Xaml_Controls
++#define IID_ISwapChainPanelStatics IID___x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics
++#define ISwapChainPanelStaticsVtbl __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStaticsVtbl
++#define ISwapChainPanelStatics __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics
++#define ISwapChainPanelStatics_QueryInterface __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_QueryInterface
++#define ISwapChainPanelStatics_AddRef __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_AddRef
++#define ISwapChainPanelStatics_Release __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_Release
++#define ISwapChainPanelStatics_GetIids __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_GetIids
++#define ISwapChainPanelStatics_GetRuntimeClassName __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_GetRuntimeClassName
++#define ISwapChainPanelStatics_GetTrustLevel __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_GetTrustLevel
++#define ISwapChainPanelStatics_get_CompositionScaleXProperty __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_get_CompositionScaleXProperty
++#define ISwapChainPanelStatics_get_CompositionScaleYProperty __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_get_CompositionScaleYProperty
++#endif /* WIDL_using_Windows_UI_Xaml_Controls */
++#endif
++
++#endif
++
++#endif  /* ____x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanelStatics_INTERFACE_DEFINED__ */
++#endif /* WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000 */
++
++/*
++ * Class Windows.UI.Xaml.Controls.SwapChainPanel
++ */
++#if WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000
++#ifndef RUNTIMECLASS_Windows_UI_Xaml_Controls_SwapChainPanel_DEFINED
++#define RUNTIMECLASS_Windows_UI_Xaml_Controls_SwapChainPanel_DEFINED
++#if !defined(_MSC_VER) && !defined(__MINGW32__)
++static const WCHAR RuntimeClass_Windows_UI_Xaml_Controls_SwapChainPanel[] = {'W','i','n','d','o','w','s','.','U','I','.','X','a','m','l','.','C','o','n','t','r','o','l','s','.','S','w','a','p','C','h','a','i','n','P','a','n','e','l',0};
++#elif defined(__GNUC__) && !defined(__cplusplus)
++const DECLSPEC_SELECTANY WCHAR RuntimeClass_Windows_UI_Xaml_Controls_SwapChainPanel[] = L"Windows.UI.Xaml.Controls.SwapChainPanel";
++#else
++extern const DECLSPEC_SELECTANY WCHAR RuntimeClass_Windows_UI_Xaml_Controls_SwapChainPanel[] = {'W','i','n','d','o','w','s','.','U','I','.','X','a','m','l','.','C','o','n','t','r','o','l','s','.','S','w','a','p','C','h','a','i','n','P','a','n','e','l',0};
++#endif
++#endif /* RUNTIMECLASS_Windows_UI_Xaml_Controls_SwapChainPanel_DEFINED */
++#endif /* WINDOWS_FOUNDATION_UNIVERSALAPICONTRACT_VERSION >= 0x10000 */
++
++/*****************************************************************************
++ * ITypedEventHandler<ABI::Windows::UI::Xaml::Controls::SwapChainPanel*,IInspectable* > interface
++ */
++#ifndef ____FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_INTERFACE_DEFINED__
++#define ____FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_INTERFACE_DEFINED__
++
++DEFINE_GUID(IID___FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable, 0xa8bbf146, 0xb687, 0x5c03, 0x9a,0x42, 0x2a,0xe2,0xd5,0x5b,0xfb,0xb4);
++#if defined(__cplusplus) && !defined(CINTERFACE)
++} /* extern "C" */
++namespace ABI {
++    namespace Windows {
++        namespace Foundation {
++            template<>
++            MIDL_INTERFACE("a8bbf146-b687-5c03-9a42-2ae2d55bfbb4")
++            ITypedEventHandler<ABI::Windows::UI::Xaml::Controls::SwapChainPanel*,IInspectable* > : ITypedEventHandler_impl<ABI::Windows::Foundation::Internal::AggregateType<ABI::Windows::UI::Xaml::Controls::SwapChainPanel*, ABI::Windows::UI::Xaml::Controls::ISwapChainPanel* >, IInspectable* >
++            {
++            };
++        }
++    }
++}
++extern "C" {
++#ifdef __CRT_UUID_DECL
++__CRT_UUID_DECL(__FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable, 0xa8bbf146, 0xb687, 0x5c03, 0x9a,0x42, 0x2a,0xe2,0xd5,0x5b,0xfb,0xb4)
++#endif
++#else
++typedef struct __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectableVtbl {
++    BEGIN_INTERFACE
++
++    /*** IUnknown methods ***/
++    HRESULT (STDMETHODCALLTYPE *QueryInterface)(
++        __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable *This,
++        REFIID riid,
++        void **ppvObject);
++
++    ULONG (STDMETHODCALLTYPE *AddRef)(
++        __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable *This);
++
++    ULONG (STDMETHODCALLTYPE *Release)(
++        __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable *This);
++
++    /*** ITypedEventHandler<ABI::Windows::UI::Xaml::Controls::SwapChainPanel*,IInspectable* > methods ***/
++    HRESULT (STDMETHODCALLTYPE *Invoke)(
++        __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable *This,
++        __x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel *sender,
++        IInspectable *args);
++
++    END_INTERFACE
++} __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectableVtbl;
++
++interface __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable {
++    CONST_VTBL __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectableVtbl* lpVtbl;
++};
++
++#ifdef COBJMACROS
++#ifndef WIDL_C_INLINE_WRAPPERS
++/*** IUnknown methods ***/
++#define __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_QueryInterface(This,riid,ppvObject) (This)->lpVtbl->QueryInterface(This,riid,ppvObject)
++#define __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_AddRef(This) (This)->lpVtbl->AddRef(This)
++#define __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_Release(This) (This)->lpVtbl->Release(This)
++/*** ITypedEventHandler<ABI::Windows::UI::Xaml::Controls::SwapChainPanel*,IInspectable* > methods ***/
++#define __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_Invoke(This,sender,args) (This)->lpVtbl->Invoke(This,sender,args)
++#else
++/*** IUnknown methods ***/
++static inline HRESULT __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_QueryInterface(__FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable* This,REFIID riid,void **ppvObject) {
++    return This->lpVtbl->QueryInterface(This,riid,ppvObject);
++}
++static inline ULONG __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_AddRef(__FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable* This) {
++    return This->lpVtbl->AddRef(This);
++}
++static inline ULONG __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_Release(__FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable* This) {
++    return This->lpVtbl->Release(This);
++}
++/*** ITypedEventHandler<ABI::Windows::UI::Xaml::Controls::SwapChainPanel*,IInspectable* > methods ***/
++static inline HRESULT __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_Invoke(__FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable* This,__x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel *sender,IInspectable *args) {
++    return This->lpVtbl->Invoke(This,sender,args);
++}
++#endif
++#ifdef WIDL_using_Windows_Foundation
++#define IID_ITypedEventHandler_SwapChainPanel_IInspectable IID___FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable
++#define ITypedEventHandler_SwapChainPanel_IInspectableVtbl __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectableVtbl
++#define ITypedEventHandler_SwapChainPanel_IInspectable __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable
++#define ITypedEventHandler_SwapChainPanel_IInspectable_QueryInterface __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_QueryInterface
++#define ITypedEventHandler_SwapChainPanel_IInspectable_AddRef __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_AddRef
++#define ITypedEventHandler_SwapChainPanel_IInspectable_Release __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_Release
++#define ITypedEventHandler_SwapChainPanel_IInspectable_Invoke __FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_Invoke
++#endif /* WIDL_using_Windows_Foundation */
++#endif
++
++#endif
++
++#endif  /* ____FITypedEventHandler_2_Windows__CUI__CXaml__CControls__CSwapChainPanel_IInspectable_INTERFACE_DEFINED__ */
++
++/* Begin additional prototypes for all interfaces */
++
++
++/* End additional prototypes */
++
++#ifdef __cplusplus
++}
++#endif
++
++#endif /* __windows_ui_xaml_controls_h__ */
+diff --git a/mingw-w64-headers/include/windows.ui.xaml.controls.idl b/mingw-w64-headers/include/windows.ui.xaml.controls.idl
+new file mode 100644
+index 0000000..0a87ad4
+--- /dev/null
++++ b/mingw-w64-headers/include/windows.ui.xaml.controls.idl
+@@ -0,0 +1,76 @@
++/**
++ * This file has no copyright assigned and is placed in the Public Domain.
++ * This file is part of the mingw-w64 runtime package.
++ * No warranty is given; refer to the file DISCLAIMER.PD within this package.
++ */
++
++#ifdef __WIDL__
++#pragma winrt ns_prefix
++#endif
++
++import "inspectable.idl";
++import "eventtoken.idl";
++import "windowscontracts.idl";
++import "windows.foundation.idl";
++import "windows.ui.core.idl";
++import "windows.ui.xaml.idl";
++
++namespace Windows.UI.Xaml.Controls {
++    interface ISwapChainPanel;
++    interface ISwapChainPanelFactory;
++    interface ISwapChainPanelStatics;
++
++    runtimeclass SwapChainPanel;
++
++    declare {
++        interface Windows.Foundation.TypedEventHandler<Windows.UI.Xaml.Controls.SwapChainPanel *, IInspectable *>;
++    }
++
++    [
++        contract(Windows.Foundation.UniversalApiContract, 1.0),
++        exclusiveto(Windows.UI.Xaml.Controls.SwapChainPanel),
++        uuid(c589644f-eba8-427a-b75a-9f1f93a11ae9)
++    ]
++    interface ISwapChainPanel : IInspectable
++    {
++        [propget] HRESULT CompositionScaleX([out, retval] FLOAT *value);
++        [propget] HRESULT CompositionScaleY([out, retval] FLOAT *value);
++        [eventadd] HRESULT CompositionScaleChanged([in] Windows.Foundation.TypedEventHandler<Windows.UI.Xaml.Controls.SwapChainPanel *, IInspectable *> *handler, [out, retval] EventRegistrationToken *token);
++        [eventremove] HRESULT CompositionScaleChanged([in] EventRegistrationToken token);
++        HRESULT CreateCoreIndependentInputSource([in] Windows.UI.Core.CoreInputDeviceTypes device_types, [out, retval] Windows.UI.Core.CoreIndependentInputSource **result);
++    }
++
++    [
++        contract(Windows.Foundation.UniversalApiContract, 1.0),
++        exclusiveto(Windows.UI.Xaml.Controls.SwapChainPanel),
++        uuid(f38f8d7f-1a48-49cb-86d2-10eaaaf6fd70)
++    ]
++    interface ISwapChainPanelFactory : IInspectable
++    {
++        HRESULT CreateInstance([in] IInspectable *base_interface, [out] IInspectable **inner_interface, [out, retval] Windows.UI.Xaml.Controls.SwapChainPanel **value);
++    }
++
++    [
++        contract(Windows.Foundation.UniversalApiContract, 1.0),
++        exclusiveto(Windows.UI.Xaml.Controls.SwapChainPanel),
++        uuid(f89c0297-eea8-498c-99c4-257e3660df7e)
++    ]
++    interface ISwapChainPanelStatics : IInspectable
++    {
++        [propget] HRESULT CompositionScaleXProperty([out, retval] Windows.UI.Xaml.DependencyProperty **value);
++        [propget] HRESULT CompositionScaleYProperty([out, retval] Windows.UI.Xaml.DependencyProperty **value);
++    }
++
++    /* derives from Windows.UI.Xaml.Controls.Grid, which is not declared here */
++    [
++        composable(Windows.UI.Xaml.Controls.ISwapChainPanelFactory, public, Windows.Foundation.UniversalApiContract, 1.0),
++        contract(Windows.Foundation.UniversalApiContract, 1.0),
++        marshaling_behavior(agile),
++        static(Windows.UI.Xaml.Controls.ISwapChainPanelStatics, Windows.Foundation.UniversalApiContract, 1.0),
++        threading(both)
++    ]
++    runtimeclass SwapChainPanel
++    {
++        [default] interface Windows.UI.Xaml.Controls.ISwapChainPanel;
++    }
++}
