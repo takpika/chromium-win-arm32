@@ -44,7 +44,7 @@ ARCH_MAP = {
     'android': ['ia32', 'x64', 'arm-neon', 'arm64'],
     'linux': ['ia32', 'x64', 'noasm-x64', 'arm-neon', 'arm64', 'riscv64'],
     'mac': ['x64', 'arm64'],
-    'win': ['ia32', 'x64', 'arm64'],
+    'win': ['ia32', 'x64', 'arm64', 'arm-neon'],
 }
 
 USAGE_BEGIN = """Usage: %prog TARGET_OS TARGET_ARCH [options] -- [configure_args]"""
@@ -296,6 +296,18 @@ def SetupWindowsCrossCompileToolchain(target_arch):
         new_args += ['--extra-cflags=-m32']
     if target_arch == 'ia32':
         target_arch = 'x86'
+    if target_arch == 'arm-neon':
+        new_args += [
+            '--arch=arm',
+            # When cross-compiling (from Linux), armasm.exe is not available.
+            '--as=clang-cl',
+            # Windows ARM32 is built for armv7-w64-windows-gnu, against the
+            # mingw-w64 headers, linking Microsoft's static CRT (whose functions
+            # are not dllimport).
+            '--extra-cflags=--target=armv7-w64-windows-gnu',
+            '--extra-cflags=-D_CRTIMP=',
+        ]
+        target_arch = 'arm'
     if target_arch == 'arm64':
         new_args += [
             # With ASM enabled, an ARCH must be specified.
@@ -357,6 +369,16 @@ def SetupWindowsCrossCompileToolchain(target_arch):
         assert os.path.islink(temp_name)
         atexit.register(do_remove_temp_link, temp_name)
         return temp_name
+
+    if target_arch == 'arm':
+        # The newest Windows SDK of the toolchain package has no ARM32
+        # libraries, so /winsysroot finds none; take the library directories
+        # setup_toolchain.py gives (relative to the directory it ran in).
+        for flag in flags['libpath_flags_list']:
+            lib_dir = os.path.abspath(flag[len('-libpath:'):])
+            if ' ' in lib_dir:
+                lib_dir = do_make_temp_link(lib_dir)
+            new_args.append('--extra-ldflags=-libpath:' + lib_dir)
 
     return new_args
 
@@ -560,6 +582,21 @@ def BuildFFmpeg(target_os, target_arch, host_os, host_arch, parallel_jobs,
             (r'(#define HAVE_VFP [01])', r'#define HAVE_VFP 1')
         ]
 
+    if target_os == 'win' and target_arch == 'arm-neon':
+        post_make_rewrites += [
+            # With --toolchain=msvc, configure disables thumb unless _M_ARMT is
+            # defined (even over --enable-thumb); clang defines it only for
+            # windows-msvc. Windows ARM32 code is always Thumb-2.
+            (r'(#define CONFIG_THUMB [01])',
+             r'#define CONFIG_THUMB 1 /* \1 -- Windows ARM32 is Thumb-2 only */'
+             ),
+            # With --toolchain=msvc, configure takes log2 from the MSVC header
+            # crtversion.h, which the mingw-w64 headers do not have. The UCRT
+            # has log2.
+            (r'(#define HAVE_LOG2 [01])',
+             r'#define HAVE_LOG2 1 /* \1 -- the UCRT has log2 */'),
+        ]
+
     RewriteFile(os.path.join(config_dir, 'config.h'), post_make_rewrites)
 
     # Yay!  create the token file so that we can skip this in the future.
@@ -606,8 +643,12 @@ def main(argv):
     host_arch = ROBO_CONFIGURATION.host_architecture()
     parallel_jobs = 8
 
-    if target_os.split('-', 1)[0] != host_os and (host_os != 'linux'
-                                                  or host_arch != 'x64'):
+    # Windows ARM32 is cross-compiled with clang-cl/lld-link from a linux host
+    # of any CPU.
+    if target_os.split('-', 1)[0] != host_os and (
+            host_os != 'linux' or
+        (host_arch != 'x64'
+         and not (target_os == 'win' and target_arch == 'arm-neon'))):
         print('Cross compilation can only be done from a linux x64 host.')
         return 1
 
