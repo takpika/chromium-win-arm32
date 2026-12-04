@@ -8,7 +8,9 @@
 # own packages with xwin (pinned versions below), for the four Windows CPUs: x86, x64 and arm64 (the
 # toolchains build/toolchain/win/win_toolchain_data.gni describes for every Windows build on this host)
 # and arm (this port's target):
-#   VC/Tools/MSVC/14.44.17.14            MSVC C runtime and ATL headers/libraries (x86, x64, arm, arm64)
+#   VC/Tools/MSVC/14.44.17.14            MSVC C runtime headers/libraries (x86, x64, arm, arm64)
+#   VC/Tools/MSVC/14.44.17.14/atlmfc     ATL headers (include) and libraries (lib/<cpu>), where Visual Studio's
+#                                        ATL packages put them
 #   Windows Kits/10/Include/10.0.26100.0 Windows SDK 10.0.26100 headers (the SDK Chromium 150 requires,
 #                                        base/win/windows_version.cc, build/vs_toolchain.py SDK_VERSION)
 #   Windows Kits/10/Lib/10.0.26100.0     its libraries for x86, x64, arm64
@@ -64,6 +66,40 @@ mv "$T/a/VC/Tools/MSVC/$VC" "$P/VC/Tools/MSVC/$VC"
 mv "$T/b/VC/Tools/MSVC/$VC/lib/arm" "$P/VC/Tools/MSVC/$VC/lib/arm"
 # The headers of the two runs' MSVC trees are the same files (same CRT/ATL version).
 diff -r "$T/b/VC/Tools/MSVC/$VC/include" "$P/VC/Tools/MSVC/$VC/include" >/dev/null
+# ATL back in Visual Studio's layout: xwin splats the ATL packages' atlmfc/include and atlmfc/lib/<cpu> into
+# the C runtime's include and lib/<cpu>. Each file the ATL packages (in xwin's cache) list under atlmfc/ is moved
+# to VC/Tools/MSVC/$VC/atlmfc/..., so a toolchain that compiles against other C/C++ headers can add ATL alone.
+python3 - "$CACHE/dl" "$P/VC/Tools/MSVC/$VC" "$VC" <<'PY'
+import os, sys, urllib.parse, zipfile
+dl, root, vc = sys.argv[1:]
+pkgs = ['Headers', 'X86', 'X64', 'ARM', 'arm64']
+moved = 0
+for pkg in pkgs:
+    z = zipfile.ZipFile(os.path.join(dl, 'Microsoft.VC.%s.ATL.%s.base.vsix' % (vc, pkg)))
+    for n in z.namelist():
+        n = urllib.parse.unquote(n)
+        parts = n.split('/')
+        if n.endswith('/') or len(parts) < 7 or parts[:4] != ['Contents', 'VC', 'Tools', 'MSVC'] or parts[5] != 'atlmfc':
+            continue
+        rel = parts[6:]  # include/<file>, include/l.<lang>/<file>, lib/<cpu>/<file>, src/...
+        if rel[0] not in ('include', 'lib'):
+            continue  # src/ (the thunk sources) is not splatted by xwin
+        src = os.path.join(root, *rel)
+        if not os.path.exists(src):  # xwin may change the case of a name; the package is case-insensitive
+            d = os.path.dirname(src); m = [f for f in os.listdir(d) if f.lower() == rel[-1].lower()]
+            assert len(m) == 1, n
+            src = os.path.join(d, m[0])
+        dst = os.path.join(root, 'atlmfc', *rel[:-1], os.path.basename(src))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        os.rename(src, dst); moved += 1
+for d, ds, fs in os.walk(os.path.join(root, 'include'), topdown=False):
+    if not ds and not fs:
+        os.rmdir(d)  # the l.<lang> directories, now empty
+print('ATL files moved to atlmfc:', moved)
+PY
+test -f "$P/VC/Tools/MSVC/$VC/atlmfc/include/atlbase.h"
+for cpu in x86 x64 arm arm64; do test -f "$P/VC/Tools/MSVC/$VC/atlmfc/lib/$cpu/atls.lib"; done
+if ls "$P/VC/Tools/MSVC/$VC/include" | grep -qi "^atlbase.h$"; then exit 1; fi
 # xwin names the SDK directories 10.0.<build>; an SDK installation (and the version strings Chromium
 # uses) carries the trailing .0.
 mv "$T/a/Windows Kits/10/Include/10.0.26100" "$P/Windows Kits/10/Include/10.0.26100.0"
@@ -126,10 +162,10 @@ for cpu in ("x86", "x64", "arm", "arm64"):
         "VSINSTALLDIR": [[".\\"]],
         "VCINSTALLDIR": [["VC\\"]],
         "INCLUDE": [["Windows Kits", "10", "Include", inc, d] for d in ("um", "shared", "winrt", "ucrt")]
-                   + [vct + ["include"]],
+                   + [vct + ["include"], vct + ["atlmfc", "include"]],
         "VCToolsInstallDir": [vct[:-1] + [vc + "\\"]],
         "PATH": [vct + ["bin", "HostX64", cpu]],
-        "LIB": [vct + ["lib", cpu]] + sdklib(cpu),
+        "LIB": [vct + ["lib", cpu], vct + ["atlmfc", "lib", cpu]] + sdklib(cpu),
     }
     for k in ("INCLUDE", "LIB", "PATH"):
         for e in env[k]:

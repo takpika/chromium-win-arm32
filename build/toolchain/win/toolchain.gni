@@ -923,8 +923,18 @@ template("win_toolchains") {
   # (libpath_flags): lld-link's /winsysroot (libpath_lldlink_flags) searches
   # the newest Windows SDK of the toolchain, which has no 32-bit ARM libraries
   # (10.0.22621 is the last that has them, named in the environment's LIB).
+  # ATL is the one part of the Visual Studio headers it takes: the package's
+  # VC/Tools/MSVC/<ver>/atlmfc/include (ATL only), after the system headers.
   if (toolchain_arch == "arm") {
+    _atl_include_dirs =
+        filter_include(win_toolchain_data.include_flags_I_list,
+                       [ "*/atlmfc/include" ])
+    assert(_atl_include_dirs != [], "no atlmfc/include in the toolchain")
     _sys_include_flags = ""
+    foreach(_dir, _atl_include_dirs) {
+      _sys_include_flags +=
+          "/clang:-idirafter" + string_replace(_dir, "/I", "", 1) + " "
+    }
     _sys_lib_dirs = "${win_toolchain_data.libpath_flags}"
   } else {
     _sys_include_flags = "${win_toolchain_data.include_flags_imsvc}"
