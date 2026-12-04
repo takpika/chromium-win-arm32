@@ -48,6 +48,8 @@
 #    SwapChainPanel class and its interfaces, and the Windows.UI.Core types they use (dawn's Surface.cpp).
 #  - mingw-w64-xaml-media-dxinterop.patch on the installed mingw-w64 headers: windows.ui.xaml.media.dxinterop.h,
 #    the XAML DirectX interop interfaces (dawn's SwapChainD3D*.cpp hand swap chains to a SwapChainPanel with them).
+#  - mingw-w64-sal-annotations.patch on the installed mingw-w64 headers: sal.h defines _Ret_opt_ and the SAL 1
+#    _Deref_* annotations the Windows SDK's has (ATL uses them).
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
 # Changes to clang/lld are added to this recipe only when a build step on this tree fails without them.
 set -eu
@@ -143,6 +145,11 @@ printf '#include <windows.h>\n#include <windows.ui.xaml.media.dxinterop.h>\nHRES
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/dxi.cc"
 printf '#define COBJMACROS\n#include <windows.h>\n#include <windows.ui.xaml.media.dxinterop.h>\nconst IID *i[] = { &IID_ISwapChainPanelNative, &IID_ISwapChainPanelNative2, &IID_ISurfaceImageSourceNative };\n' > "$T/dxi.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/dxi.c"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-sal-annotations.patch"
+# Each of the twelve annotations is defined (and empty) after <sal.h>.
+printf '#include <sal.h>\n_Ret_opt_ void *f(_Deref_pre_z_ _Deref_pre_valid_ _Deref_pre_opt_valid_ _Deref_pre_maybenull_ char **a,\n  _Deref_post_valid_ _Deref_post_opt_valid_ _Deref_post_maybenull_ _Deref_post_opt_z_ char **b,\n  _Deref_inout_z_ _Deref_opt_out_z_ _Deref_prepost_opt_z_ char **c);\n' > "$T/sal.c"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/sal.c"
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
 # toolchain's (the build host's CPU), the V8 snapshot toolchain's (32-bit ARM Linux, winrt_arm_args.gni) and
