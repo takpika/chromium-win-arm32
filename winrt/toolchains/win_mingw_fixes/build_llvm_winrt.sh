@@ -31,6 +31,9 @@
 #  - both rebuilt with llvm-arm-windows-gnu-associative-unwind.patch: the unwind tables (.pdata/.xdata) of a
 #    function in a COMDAT are COMDAT sections associative with it, as for windows-msvc, so that lld in its
 #    default mode keeps them (GNU-style .pdata$<fn> sections are tied to their functions only in MinGW mode).
+#  - both rebuilt with llvm-coff-weak-alias-local-aliasee.patch: in the bitcode symbol table a COFF weak alias to
+#    a local aliasee (clang's thread_local init function _ZTH* of an inline/template variable) is a weak
+#    definition, so a ThinLTO link resolves it (llvm-project issue 134725).
 #  - mingw-w64-delayimp-include-guard.patch on the installed mingw-w64 headers: delayimp.h gets the include
 #    guard it lacks (Microsoft's has one), so a translation unit can include it twice (base/win/pe_image.*).
 #  - mingw-w64-stat-msvcrt.patch on the installed mingw-w64 headers: POSIX stat/fstat/wstat redirect to the
@@ -140,6 +143,7 @@ patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-coff-g
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-stack-guard.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-gnu-security-cookie.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-gnu-associative-unwind.patch"
+patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-coff-weak-alias-local-aliasee.patch"
 SR=$SRC/build/linux/debian_bullseye_$SYSROOT_ARCH-sysroot
 HF="--target=$A-linux-gnu --sysroot=$SR"
 mkdir -p "$BUILD"
@@ -224,5 +228,18 @@ printf 'void g(void);\nvoid h(void) { g(); g(); }\n' > "$T/uw.c"
 cat "$T/uw.sec"
 if grep -q 'Name: .pdata\$' "$T/uw.sec"; then echo "unwind info still in GNU-style .pdata\$<fn>" >&2; exit 1; fi
 test "$(grep -c 'Selection: Associative' "$T/uw.sec")" -eq 2
+# An inline thread_local with a destructor, used from two translation units compiled with -flto=thin, links
+# without /lldmingw (stand-ins for __cxa_thread_atexit, __dso_handle and _tls_index in a plain object). Each
+# translation unit carries a GCC-style weak alias for the init function, so the link takes
+# /lld-allow-duplicate-weak, as Chromium's win-arm32 links do.
+printf 'struct D { int v; D(); ~D(); };\ninline thread_local D tlsvar;\nint use1() { return tlsvar.v; }\n' > "$T/tl1.cc"
+printf 'struct D { int v; D(); ~D(); };\ninline thread_local D tlsvar;\nint use1();\nextern "C" int e() { return use1() + tlsvar.v; }\n' > "$T/tl2.cc"
+printf 'struct D { int v; D(); ~D(); };\nD::D() : v(1) {}\nD::~D() {}\nextern "C" { void *__dso_handle; unsigned _tls_index; int __cxa_thread_atexit(void (*)(void *), void *, void *) { return 0; } }\n' > "$T/tl0.cc"
+for f in tl1 tl2; do
+  "$BUILD/bin/clang-cl" --target=armv7-w64-windows-gnu --no-default-config /c /O2 -flto=thin "$T/$f.cc" /Fo"$T/$f.o"
+done
+"$BUILD/bin/clang-cl" --target=armv7-w64-windows-gnu --no-default-config /c /O2 "$T/tl0.cc" /Fo"$T/tl0.o"
+"$T/lld-link" /entry:e /subsystem:console /nodefaultlib /lld-allow-duplicate-weak /out:"$T/tl.exe" \
+  "$T/tl1.o" "$T/tl2.o" "$T/tl0.o"
 cp "$BUILD/bin/clang-23" "$OUT/bin/clang-23"
 cp "$BUILD/bin/lld" "$OUT/bin/lld"

@@ -1,0 +1,93 @@
+IRSymtab, COFF: a weak alias to a local aliasee is a weak definition, not a weak external.
+
+For a weak alias on COFF, the bitcode symbol table records the aliasee's name as the weak external's fallback,
+and lld resolves the weak external towards that symbol. When the aliasee has local linkage it is not in the
+symbol table, so the alias is left undefined: clang emits exactly that for the thread_local init function of an
+inline (or template static) variable with dynamic initialization, a linkonce_odr _ZTH* alias to an internal
+__tls_init, and a ThinLTO link fails with "undefined symbol: thread-local initialization routine for ..."
+(llvm-project issue 134725, still open; seen in Vulkan-ValidationLayers). Without LTO the MC layer gives the
+aliasee an external name (.weak.<alias>.default.<module>) and the link works. The symbol table now marks such
+an alias as a plain weak definition.
+
+diff --git a/llvm/lib/Object/IRSymtab.cpp b/llvm/lib/Object/IRSymtab.cpp
+index 0f404be..bb35735 100644
+--- a/llvm/lib/Object/IRSymtab.cpp
++++ b/llvm/lib/Object/IRSymtab.cpp
+@@ -304,10 +304,21 @@ Error Builder::addSymbol(const ModuleSymbolTable &Msymtab,
+       if (!Fallback)
+         return make_error<StringError>("Invalid weak external",
+                                        inconvertibleErrorCode());
+-      std::string FallbackName;
+-      raw_string_ostream OS(FallbackName);
+-      Msymtab.printSymbolName(OS, Fallback);
+-      setStr(Uncommon().COFFWeakExternFallbackName, Saver.save(FallbackName));
++      if (Fallback->hasLocalLinkage()) {
++        // A local aliasee is not in the symbol table, so a linker cannot
++        // resolve a weak external towards it (code generation gives it an
++        // external name, .weak.<alias>.default.<module>, only in the
++        // object file). Describe the alias as the weak definition it is,
++        // e.g. clang's linkonce_odr thread_local init function alias
++        // (_ZTH*) to an internal __tls_init.
++        Sym.Flags &= ~(1 << storage::Symbol::FB_indirect);
++      } else {
++        std::string FallbackName;
++        raw_string_ostream OS(FallbackName);
++        Msymtab.printSymbolName(OS, Fallback);
++        setStr(Uncommon().COFFWeakExternFallbackName,
++               Saver.save(FallbackName));
++      }
+     }
+   }
+ 
+diff --git a/lld/test/COFF/lto-weak-alias-local-aliasee.ll b/lld/test/COFF/lto-weak-alias-local-aliasee.ll
+new file mode 100644
+index 0000000..2b247b9
+--- /dev/null
++++ b/lld/test/COFF/lto-weak-alias-local-aliasee.ll
+@@ -0,0 +1,46 @@
++; REQUIRES: x86
++
++;; A weak alias whose aliasee has local linkage, as clang emits for the
++;; thread_local init function of an inline variable (a linkonce_odr _ZTH*
++;; alias to an internal __tls_init), defined in two LTO modules and called
++;; from one of them. The alias must be treated as a weak definition: the
++;; local aliasee is not in the bitcode symbol table, so a weak external
++;; towards it could not be resolved (llvm-project issue 134725).
++
++; RUN: split-file %s %t.dir
++; RUN: llvm-as %t.dir/a.ll -o %t.a.obj
++; RUN: llvm-as %t.dir/b.ll -o %t.b.obj
++; RUN: lld-link /entry:main %t.a.obj %t.b.obj /out:%t.exe
++
++;--- a.ll
++target datalayout = "e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
++target triple = "x86_64-pc-windows-msvc"
++
++@_ZTH6tlsvar = linkonce_odr dso_local alias void (), ptr @__tls_init
++
++define internal void @__tls_init() {
++  ret void
++}
++
++define dso_local i32 @main() {
++  call void @_ZTH6tlsvar()
++  call void @other()
++  ret i32 0
++}
++
++declare void @other()
++
++;--- b.ll
++target datalayout = "e-m:w-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
++target triple = "x86_64-pc-windows-msvc"
++
++@_ZTH6tlsvar = linkonce_odr dso_local alias void (), ptr @__tls_init
++
++define internal void @__tls_init() {
++  ret void
++}
++
++define dso_local void @other() {
++  call void @_ZTH6tlsvar()
++  ret void
++}
