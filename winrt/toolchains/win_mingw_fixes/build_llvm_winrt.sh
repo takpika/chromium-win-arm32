@@ -42,6 +42,8 @@
 #    added by mingw-w64 120bc649 after the pinned headers (dawn's d3d_platform.h includes it).
 #  - mingw-w64-winerror-hresult.patch on the installed mingw-w64 headers: winerror.h declares HRESULT on its own,
 #    as the Windows SDK's does (dawn's D3DError.h includes only <winerror.h>).
+#  - mingw-w64-d3d11-fence-flag-operators.patch on the installed mingw-w64 headers: D3D11_FENCE_FLAG gets
+#    DEFINE_ENUM_FLAG_OPERATORS, as in the Windows SDK (dawn's QueueD3D11.cpp combines the flags with |=).
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
 # Changes to clang/lld are added to this recipe only when a build step on this tree fails without them.
 set -eu
@@ -117,6 +119,11 @@ printf '#include <winerror.h>\nHRESULT h = E_FAIL;\n' > "$T/we.c"
 for l in c c++; do
   "$OUT/bin/clang" --target=armv7-w64-windows-gnu -x $l -fsyntax-only "$T/we.c"
 done
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-d3d11-fence-flag-operators.patch"
+# D3D11_FENCE_FLAG values combine with |= in C++.
+printf '#include <windows.h>\n#include <d3d11_3.h>\nvoid f(D3D11_FENCE_FLAG &x) { x |= D3D11_FENCE_FLAG_NON_MONITORED; }\n' > "$T/ff.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/ff.cc"
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
 # toolchain's (the build host's CPU), the V8 snapshot toolchain's (32-bit ARM Linux, winrt_arm_args.gni) and

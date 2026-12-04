@@ -1,0 +1,33 @@
+mingw-w64 headers: D3D11_FENCE_FLAG gets the bitwise operators, as in the Windows SDK.
+
+The Windows SDK's d3d11_3.h follows the D3D11_FENCE_FLAG enum with DEFINE_ENUM_FLAG_OPERATORS(D3D11_FENCE_FLAG), so
+C++ code can combine the flags (flags |= D3D11_FENCE_FLAG_NON_MONITORED). mingw-w64's lacks it, and such code does
+not compile. The line is added to d3d11_3.idl as a cpp_quote (the form mingw-w64's d3d12.idl uses for its flag
+enums) and to the WIDL-generated d3d11_3.h at the place WIDL puts it.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/d3d11_3.h b/mingw-w64-headers/include/d3d11_3.h
+index 11c0367..37f9eb3 100644
+--- a/mingw-w64-headers/include/d3d11_3.h
++++ b/mingw-w64-headers/include/d3d11_3.h
+@@ -140,6 +140,7 @@ typedef enum D3D11_FENCE_FLAG {
+     D3D11_FENCE_FLAG_SHARED_CROSS_ADAPTER = 0x4,
+     D3D11_FENCE_FLAG_NON_MONITORED = 0x8
+ } D3D11_FENCE_FLAG;
++DEFINE_ENUM_FLAG_OPERATORS(D3D11_FENCE_FLAG);
+ typedef struct D3D11_TEXTURE2D_DESC1 {
+     UINT Width;
+     UINT Height;
+diff --git a/mingw-w64-headers/include/d3d11_3.idl b/mingw-w64-headers/include/d3d11_3.idl
+index f188a37..0332535 100644
+--- a/mingw-w64-headers/include/d3d11_3.idl
++++ b/mingw-w64-headers/include/d3d11_3.idl
+@@ -51,6 +51,7 @@ typedef enum D3D11_FENCE_FLAG
+     D3D11_FENCE_FLAG_SHARED_CROSS_ADAPTER = 0x4,
+     D3D11_FENCE_FLAG_NON_MONITORED = 0x8,
+ } D3D11_FENCE_FLAG;
++cpp_quote("DEFINE_ENUM_FLAG_OPERATORS(D3D11_FENCE_FLAG);")
+ 
+ typedef struct D3D11_TEXTURE2D_DESC1
+ {
