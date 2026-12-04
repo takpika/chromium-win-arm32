@@ -657,10 +657,14 @@ config("static_crt") {
     # Windows on ARM32 compiles against mingw-w64's headers, which declare the
     # CRT's functions __declspec(dllimport) (_CRTIMP, and _SECIMP for the
     # secure variants) because a MinGW program links the CRT DLL. The static
-    # CRT defines them in the image, without __imp_ symbols.
+    # CRT defines them in the image, without __imp_ symbols. _VCRTIMP is the
+    # same for the vcruntime functions that headers outside the CRT declare
+    # themselves (ATL: __uncaught_exception); MSVC's vcruntime.h defines it,
+    # empty for the static CRT, and mingw-w64 has no vcruntime.h.
     defines = [
       "_CRTIMP=",
       "_SECIMP=",
+      "_VCRTIMP=",
     ]
 
     # The CRT's own stdio (C99-conforming in the UCRT): mingw-w64's headers
