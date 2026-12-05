@@ -1,0 +1,8 @@
+# GN build arguments of the release's "chromium" packaging: the product build of winrt_arm_args.gni with Chromium's
+# open media codec set (GN's defaults for a Chromium build) instead of Google Chrome's. A build directory's args.gn
+# is exactly:
+#   import("//winrt/toolchains/win_mingw_fixes/winrt_arm_args_chromium.gni")
+import("//winrt/toolchains/win_mingw_fixes/winrt_arm_args.gni")
+
+proprietary_codecs = false
+ffmpeg_branding = "Chromium"
