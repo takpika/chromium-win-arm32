@@ -329,6 +329,11 @@ for f in "$T"/atls/*.obj; do mv "$f" "$T/atls/$(basename "$f" | sed 's/.*\\//')"
 # Members by their file names only (no temporary directory in the library); with /Brepro (no time stamp in the
 # object) the library is the same file on every run.
 (cd "$T/atls" && "$OUT/bin/llvm-lib" /out:"$OUT/lib/clang/23/lib/windows/atls.lib" *.obj)
+# atls.lib's objects keep their debug information in Microsoft's atls.arm.pdb, which the linker looks for next to
+# the library (LNK4099 otherwise, an error under /WX): the package's copy goes beside it.
+PDB=$(dirname "$ATLS")/atls.arm.pdb
+echo "a948ca8ebe2d600f1e04645db4c3d652c6a904e78817fbc670cc0a6ddaa8c0f4  $PDB" | sha256sum -c -
+cp "$PDB" "$OUT/lib/clang/23/lib/windows/atls.arm.pdb"
 # The library defines the two objects under their Itanium names only, and the bridged function.
 "$OUT/bin/llvm-nm" "$OUT/lib/clang/23/lib/windows/atls.lib" > "$T/atls.nm"
 grep -q ' B _ZN3ATL14_AtlBaseModuleE$' "$T/atls.nm"
