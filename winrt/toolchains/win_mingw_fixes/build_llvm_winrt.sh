@@ -50,6 +50,9 @@
 #    the XAML DirectX interop interfaces (dawn's SwapChainD3D*.cpp hand swap chains to a SwapChainPanel with them).
 #  - mingw-w64-sal-annotations.patch on the installed mingw-w64 headers: sal.h defines _Ret_opt_ and the SAL 1
 #    _Deref_* annotations the Windows SDK's has (ATL uses them).
+#  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
+#    an interface whose GUID is given by __declspec(uuid) or MIDL_INTERFACE is that GUID (guiddef.h's
+#    __mingw_uuidof primary is defined; rpcndr.h's MIDL_INTERFACE carries the uuid, as in the Windows SDK).
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
 # Changes to clang/lld are added to this recipe only when a build step on this tree fails without them.
 set -eu
@@ -150,6 +153,14 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 # Each of the twelve annotations is defined (and empty) after <sal.h>.
 printf '#include <sal.h>\n_Ret_opt_ void *f(_Deref_pre_z_ _Deref_pre_valid_ _Deref_pre_opt_valid_ _Deref_pre_maybenull_ char **a,\n  _Deref_post_valid_ _Deref_post_opt_valid_ _Deref_post_maybenull_ _Deref_post_opt_z_ char **b,\n  _Deref_inout_z_ _Deref_opt_out_z_ _Deref_prepost_opt_z_ char **c);\n' > "$T/sal.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/sal.c"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-uuidof-declspec.patch"
+# With -fms-extensions, __uuidof of a __declspec(uuid) interface and of a MIDL_INTERFACE one is their GUID, and
+# mingw-w64's own (__CRT_UUID_DECL) keeps its; without -fms-extensions mingw-w64's __uuidof works as before.
+printf '#include <windows.h>\nstruct __declspec(uuid("8BA5FB08-5195-40e2-AC58-0D989C3A0102")) IFoo : IUnknown {};\nMIDL_INTERFACE("7241d424-2646-4191-97c0-98e96e42fc68") IBar : IUnknown {};\nstatic_assert(__uuidof(IFoo).Data1 == 0x8BA5FB08 && __uuidof(IBar).Data1 == 0x7241d424 && __uuidof(IUnknown).Data4[0] == 0xC0, "");\n' > "$T/uu.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fsyntax-only "$T/uu.cc"
+printf '#include <windows.h>\nconst IID *i = &__uuidof(IUnknown);\n' > "$T/uu0.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/uu0.cc"
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
 # toolchain's (the build host's CPU), the V8 snapshot toolchain's (32-bit ARM Linux, winrt_arm_args.gni) and

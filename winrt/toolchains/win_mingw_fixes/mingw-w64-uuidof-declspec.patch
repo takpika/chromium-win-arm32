@@ -1,0 +1,64 @@
+mingw-w64 headers: __uuidof works for interfaces whose GUID is given as in the Windows SDK, when the compiler supports
+__declspec(uuid).
+
+Without _MSC_VER, _mingw.h sets USE___UUIDOF 0 and maps __uuidof(T) to __mingw_uuidof<T>(), a template that only
+mingw-w64's own interfaces specialize (__CRT_UUID_DECL); its primary is declared but never defined, and mingw-w64's
+MIDL_INTERFACE(x) drops the GUID (a bare struct). Code written for the Windows SDK names its interfaces' GUIDs with
+__declspec(uuid(...)) (DXC's CROSS_PLATFORM_UUIDOF) or with MIDL_INTERFACE("...") in MIDL-generated headers (the DIA
+SDK's dia2.h, which DXC uses), so __uuidof of such an interface is a call to the undefined primary: an undefined
+symbol at link. When the compiler supports __declspec(uuid) (__has_declspec_attribute(uuid), true with clang's
+-fms-extensions):
+  - guiddef.h defines the primary to return the compiler's own __uuidof(T) (mingw-w64's __uuidof macro saved and
+    restored around it); mingw-w64's __CRT_UUID_DECL explicit specializations still take precedence;
+  - rpcndr.h's MIDL_INTERFACE(x) is struct __declspec(uuid(x)), as in the Windows SDK.
+Without Microsoft extensions both are unchanged.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/guiddef.h b/mingw-w64-headers/include/guiddef.h
+index 8b7d510..be654e1 100644
+--- a/mingw-w64-headers/include/guiddef.h
++++ b/mingw-w64-headers/include/guiddef.h
+@@ -33,6 +33,21 @@ __extension__ template<typename T> constexpr const GUID &__mingw_uuidof();
+ #else
+ __extension__ template<typename T> const GUID &__mingw_uuidof();
+ #endif
++#if defined(__has_declspec_attribute) && !defined(__MINGW_UUIDOF_DECLSPEC_DEFINED)
++#if __has_declspec_attribute(uuid)
++#define __MINGW_UUIDOF_DECLSPEC_DEFINED
++/* With Microsoft extensions a type may carry its GUID in __declspec(uuid), as with the Windows SDK; the primary
++   template then returns the compiler's __uuidof for types that have no __CRT_UUID_DECL specialization. */
++#pragma push_macro("__uuidof")
++#undef __uuidof
++#if __cpp_constexpr >= 200704l && __cpp_inline_variables >= 201606L
++template<typename T> constexpr const GUID &__mingw_uuidof() { return __uuidof(T); }
++#else
++template<typename T> const GUID &__mingw_uuidof() { return __uuidof(T); }
++#endif
++#pragma pop_macro("__uuidof")
++#endif
++#endif
+ }
+ #endif
+ 
+diff --git a/mingw-w64-headers/include/rpcndr.h b/mingw-w64-headers/include/rpcndr.h
+index a7315ea..5158af7 100644
+--- a/mingw-w64-headers/include/rpcndr.h
++++ b/mingw-w64-headers/include/rpcndr.h
+@@ -827,7 +827,16 @@ typedef unsigned __LONG32 error_status_t;
+ #define DECLSPEC_SELECTANY __declspec(selectany)
+ #endif
+ 
++#if defined(__has_declspec_attribute)
++#if __has_declspec_attribute(uuid)
++/* As in the Windows SDK: the interface carries its IID for __uuidof when the compiler supports __declspec(uuid). */
++#define MIDL_INTERFACE(x) struct __declspec(uuid(x))
++#else
+ #define MIDL_INTERFACE(x) struct
++#endif
++#else
++#define MIDL_INTERFACE(x) struct
++#endif
+ #ifdef __cplusplus
+ #define EXTERN_GUID(itf,l1,s1,s2,c1,c2,c3,c4,c5,c6,c7,c8) EXTERN_C const IID DECLSPEC_SELECTANY itf = {l1,s1,s2,{c1,c2,c3,c4,c5,c6,c7,c8}}
+ #else
