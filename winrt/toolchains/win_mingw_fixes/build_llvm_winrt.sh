@@ -53,6 +53,8 @@
 #  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
 #    an interface whose GUID is given by __declspec(uuid) or MIDL_INTERFACE is that GUID (guiddef.h's
 #    __mingw_uuidof primary is defined; rpcndr.h's MIDL_INTERFACE carries the uuid, as in the Windows SDK).
+#  - lib/clang/23/lib/windows/atls.lib: Microsoft's 32-bit ARM ATL runtime (the toolchain package's atls.lib)
+#    bridged to this port's Itanium C++ ABI (below).
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
 # Changes to clang/lld are added to this recipe only when a build step on this tree fails without them.
 set -eu
@@ -303,3 +305,33 @@ done
   "$T/tl1.o" "$T/tl2.o" "$T/tl0.o"
 cp "$BUILD/bin/clang-23" "$OUT/bin/clang-23"
 cp "$BUILD/bin/lld" "$OUT/bin/lld"
+
+# atls.lib for 32-bit ARM, built with the clang just installed: ATL's runtime is Microsoft's binary (the
+# toolchain package's atls.lib, the only ATL runtime for this CPU), built for the MSVC C++ ABI, while this port
+# compiles ATL's headers for the Itanium ABI. Its data and code are ABI-neutral on ARM32 (one calling
+# convention; CAtlBaseModule has no virtual functions), only the C++ names differ: in a copy of atlbase.obj the
+# two objects its constructor fills in and the headers read, _AtlBaseModule and CAtlBaseModule::m_bInitFailed,
+# get their Itanium names, and atls_win_arm32_bridge.cc supplies under its MSVC name the one function atls.lib
+# imports from the image. The library goes first in the links' library path (toolchain.gni:
+# lib/clang/23/lib/windows), where atlbase.h's #pragma comment(lib, "atls.lib") finds it.
+# ciopfs keeps the package's files under vs_files.ciopfs (lower-case names) and shows them under vs_files while
+# mounted: either path is the same file, whose content the sha256 pins.
+ATLS=$(find "$SRC/third_party/depot_tools/win_toolchain" -ipath '*/atlmfc/lib/arm/atls.lib' | sort | head -n 1)
+echo "c644be8d085bdacd270b9a72848ec95f094ded92747ee0158cb240236d069934  $ATLS" | sha256sum -c -
+mkdir "$T/atls"
+(cd "$T/atls" && "$OUT/bin/llvm-ar" x "$ATLS")
+for f in "$T"/atls/*.obj; do mv "$f" "$T/atls/$(basename "$f" | sed 's/.*\\//')"; done
+"$OUT/bin/llvm-objcopy" --redefine-sym '?_AtlBaseModule@ATL@@3VCAtlBaseModule@1@A=_ZN3ATL14_AtlBaseModuleE' \
+  --redefine-sym '?m_bInitFailed@CAtlBaseModule@ATL@@2_NA=_ZN3ATL14CAtlBaseModule13m_bInitFailedE' "$T/atls/atlbase.obj"
+"$OUT/bin/clang-cl" --target=armv7-w64-windows-gnu --no-default-config -fms-extensions -fms-compatibility \
+  -fgnuc-version=4.2.1 -D_CRTIMP= /O2 /MT /Zl /Brepro /c "$SRC/winrt/toolchains/win_mingw_fixes/atls_win_arm32_bridge.cc" \
+  /Fo"$T/atls/bridge.obj"
+# Members by their file names only (no temporary directory in the library); with /Brepro (no time stamp in the
+# object) the library is the same file on every run.
+(cd "$T/atls" && "$OUT/bin/llvm-lib" /out:"$OUT/lib/clang/23/lib/windows/atls.lib" *.obj)
+# The library defines the two objects under their Itanium names only, and the bridged function.
+"$OUT/bin/llvm-nm" "$OUT/lib/clang/23/lib/windows/atls.lib" > "$T/atls.nm"
+grep -q ' B _ZN3ATL14_AtlBaseModuleE$' "$T/atls.nm"
+grep -q ' B _ZN3ATL14CAtlBaseModule13m_bInitFailedE$' "$T/atls.nm"
+grep -q ' T ?_AtlInitializeCriticalSectionEx@ATL@@YAHPAU_RTL_CRITICAL_SECTION@@KK@Z$' "$T/atls.nm"
+if grep -qE '\?_AtlBaseModule@|\?m_bInitFailed@' "$T/atls.nm"; then exit 1; fi
