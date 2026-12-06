@@ -31,7 +31,7 @@ index f981bec6101975e8100d726ff6ad7e062359ebe9..53b6142e72ffef23bc8a36d50b4ae692
    int machine_type = IMAGE_FILE_MACHINE_I386;
    stack_frame.AddrPC.Offset = context_record->Eip;
 diff --git a/src/base/platform/platform-win32.cc b/src/base/platform/platform-win32.cc
-index 11f977264c95a0932966691819da568ab95c2b26..69726abc28a0fbaf821b705b33ba0e9d82eeac32 100644
+index 11f977264c95a0932966691819da568ab95c2b26..370ce1e2cbdcac661b7bddbaaa0646a58a05c4c0 100644
 --- a/src/base/platform/platform-win32.cc
 +++ b/src/base/platform/platform-win32.cc
 @@ -81,8 +81,6 @@ inline void MemoryFence() {
@@ -55,6 +55,25 @@ index 11f977264c95a0932966691819da568ab95c2b26..69726abc28a0fbaf821b705b33ba0e9d
  #endif  // __MINGW32__
  
  namespace v8 {
+@@ -535,6 +538,18 @@ int OS::GetLastError() {
+   return ::GetLastError();
+ }
+ 
++#if defined(__arm__)
++bool OS::ArmUsingHardFloat() {
++  // 32-bit Windows on ARM uses the hard-float AAPCS-VFP procedure call
++  // standard; the compiler reports it as on Linux (platform-posix.cc).
++#if defined(__ARM_PCS_VFP)
++  return true;
++#else
++  return false;
++#endif
++}
++#endif  // defined(__arm__)
++
+ 
+ int OS::GetCurrentProcessId() {
+   return static_cast<int>(::GetCurrentProcessId());
 diff --git a/src/base/platform/time.cc b/src/base/platform/time.cc
 index 8c824e3aca1831446a844b2b30379e28e0cdff18..2d2c3f6dbf9b2985e1e68f800c0755b5dc2b0cb8 100644
 --- a/src/base/platform/time.cc
@@ -136,6 +155,23 @@ index 813241ecbb059089f9d459f47f20a6cde4059d72..d204cbbc03bbd87e57d1c953581a7abd
    // TSCTicksPerSecond is not supported on Windows on Arm systems because the
    // cycle-counting methods use the actual CPU cycle count, and not a consistent
    // incrementing counter.
+diff --git a/src/codegen/arm/constants-arm.h b/src/codegen/arm/constants-arm.h
+index 64446a021699fff16bac8e4f96d461da93eeec52..ff6fc4bea3225456963087d5e97740faad0f448a 100644
+--- a/src/codegen/arm/constants-arm.h
++++ b/src/codegen/arm/constants-arm.h
+@@ -14,8 +14,10 @@
+ #include "src/utils/boxed-float.h"
+ #include "src/utils/utils.h"
+ 
+-// ARM EABI is required.
+-#if defined(__arm__) && !defined(__ARM_EABI__)
++// ARM EABI is required. (Or the hard-float AAPCS-VFP procedure call standard
++// without the rest of the EABI, as on 32-bit Windows on ARM; see
++// OS::ArmUsingHardFloat in platform-win32.cc.)
++#if defined(__arm__) && !defined(__ARM_EABI__) && !defined(__ARM_PCS_VFP)
+ #error ARM EABI support is required.
+ #endif
+ 
 diff --git a/src/heap/base/asm/arm/push_registers_asm.cc b/src/heap/base/asm/arm/push_registers_asm.cc
 index ccf0444b90c98628faa917fabce99dd5ab10bbc8..2ef9100f8b81538244944965aefc493729e8de65 100644
 --- a/src/heap/base/asm/arm/push_registers_asm.cc
