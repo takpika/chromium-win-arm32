@@ -34,6 +34,11 @@ mkdir -p "$O"
 # mtime older than any output, and ninja builds only what was not built yet (the toolchain package once, through its
 # backing directory, not again through the ciopfs mount).
 find "$S" \( -path "$S/out" -o -path "$S/$V/vs_files" \) -prune -o -print0 | xargs -0 touch -h -d "2026-01-01 00:00:00"
+# depot_tools recorded the package's file mtimes at install (third_party/depot_tools/win_toolchain/<hash>.timestamps);
+# when they differ it re-hashes the package and prints a notice into the output of the vs_toolchain.py call gn parses
+# (build/config/win/visual_studio_version.gni), and gn gen fails (CI run 47627162428). The back-dating above changed
+# them, so the win_toolchain hook's action re-hashes once and records the new ones.
+python3 build/vs_toolchain.py update --force
 printf 'import("//winrt/toolchains/win_mingw_fixes/%s")\n' "$A" > "$O/args.gn.new"
 if ! cmp -s "$O/args.gn.new" "$O/args.gn" || [ ! -f "$O/build.ninja" ]; then
   mv "$O/args.gn.new" "$O/args.gn"
