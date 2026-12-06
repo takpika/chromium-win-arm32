@@ -18,7 +18,7 @@
 #include "base/containers/span.h"
 #include "build/build_config.h"
 
-#if defined(COMPILER_MSVC)
+#if BUILDFLAG(IS_WIN)
 #include <malloc.h>
 #else
 #include <stdlib.h>
@@ -72,7 +72,7 @@ BASE_EXPORT void* AlignedAlloc(size_t size, size_t alignment);
 
 // Deallocate memory allocated by `AlignedAlloc`.
 inline void AlignedFree(void* ptr) {
-#if defined(COMPILER_MSVC)
+#if BUILDFLAG(IS_WIN)
   _aligned_free(ptr);
 #else
   free(ptr);
