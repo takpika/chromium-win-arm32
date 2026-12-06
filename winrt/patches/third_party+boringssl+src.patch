@@ -1,0 +1,34 @@
+diff --git a/crypto/internal.h b/crypto/internal.h
+index 7c835fa96304699e4a436ec702a43cda4fe75e3f..3a8f0a6133eef9dff7c1b48b3fabf5082c4a01c2 100644
+--- a/crypto/internal.h
++++ b/crypto/internal.h
+@@ -35,8 +35,13 @@
+ #include <stdlib.h>
+ #endif
+ 
++// MinGW builds take POSIX threads from MinGW's winpthreads. A MinGW build that
++// links Microsoft's C runtime instead has no winpthreads; its build defines
++// OPENSSL_MINGW_WINDOWS_THREADS and it uses the Windows threads, as MSVC builds
++// do.
+ #if defined(OPENSSL_THREADS) && \
+-    (!defined(OPENSSL_WINDOWS) || defined(__MINGW32__))
++    (!defined(OPENSSL_WINDOWS) || \
++     (defined(__MINGW32__) && !defined(OPENSSL_MINGW_WINDOWS_THREADS)))
+ #include <pthread.h>
+ #define OPENSSL_PTHREADS
+ #endif
+diff --git a/crypto/thread_win.cc b/crypto/thread_win.cc
+index 5fce1bcc8620308f4801402e47501a79729e784f..dfde44ebfea4a66bba2df38a57981c48f526f91f 100644
+--- a/crypto/thread_win.cc
++++ b/crypto/thread_win.cc
+@@ -106,7 +106,9 @@ static void NTAPI thread_local_destructor(PVOID module, DWORD reason,
+ // Note, in the prefixed build, |p_thread_callback_boringssl| may be a macro.
+ #define STRINGIFY(x) #x
+ #define EXPAND_AND_STRINGIFY(x) STRINGIFY(x)
+-#ifdef _WIN64
++// C names carry a leading underscore only on x86; 32-bit ARM, like the 64-bit
++// targets, uses them undecorated.
++#if defined(_WIN64) || defined(_M_ARM)
+ __pragma(comment(linker, "/INCLUDE:_tls_used")) __pragma(comment(
+     linker, "/INCLUDE:" EXPAND_AND_STRINGIFY(p_thread_callback_boringssl)))
+ #else

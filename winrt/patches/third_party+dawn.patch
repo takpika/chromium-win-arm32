@@ -1,0 +1,155 @@
+diff --git a/src/dawn/native/BUILD.gn b/src/dawn/native/BUILD.gn
+index 298d286dd62be8f447b8d32998dbef9357cfeb08..dd64bf54ffbbae10c4556273cbfebc64de4daa00 100644
+--- a/src/dawn/native/BUILD.gn
++++ b/src/dawn/native/BUILD.gn
+@@ -592,7 +592,6 @@ source_set("sources") {
+     if (dawn_use_built_dxc) {
+       deps += [ "${dawn_dxc_gn_dir}:dxcompiler" ]
+       defines += [ "DAWN_USE_BUILT_DXC" ]
+-      data_deps += [ "${dawn_dxc_gn_dir}:copy_dxil_dll" ]
+     }
+     libs += [ "dxguid.lib" ]
+     sources += [
+diff --git a/src/dawn/native/Toggles.cpp b/src/dawn/native/Toggles.cpp
+index 6c1f9387e9350bd0ca736b85d9de31514afae0f4..bc9808c9666096cc5320387156df49637e763d40 100644
+--- a/src/dawn/native/Toggles.cpp
++++ b/src/dawn/native/Toggles.cpp
+@@ -165,9 +165,7 @@ static constexpr ToggleEnumAndInfoList kToggleNameAndInfoList = {{
+       "This setting is used to test bindgroup encoding.",
+       "https://crbug.com/dawn/155", ToggleStage::Device}},
+     {Toggle::UseDXC,
+-     {"use_dxc",
+-      "Use DXC instead of FXC for compiling HLSL when both dxcompiler.dll and dxil.dll is "
+-      "available.",
++     {"use_dxc", "Use DXC instead of FXC for compiling HLSL when dxcompiler.dll is available.",
+       "https://crbug.com/dawn/402", ToggleStage::Adapter}},
+     {Toggle::DisableRobustness,
+      {"disable_robustness", "Disable robust buffer access", "https://crbug.com/dawn/480",
+diff --git a/src/dawn/native/d3d12/PlatformFunctionsD3D12.cpp b/src/dawn/native/d3d12/PlatformFunctionsD3D12.cpp
+index 5d5ac9e27c8fec395fd840844093fd9eeb8f5dce..1712bfdfc0d031642650932ee66fc1195b3cd8c1 100644
+--- a/src/dawn/native/d3d12/PlatformFunctionsD3D12.cpp
++++ b/src/dawn/native/d3d12/PlatformFunctionsD3D12.cpp
+@@ -113,23 +113,16 @@ MaybeError PlatformFunctions::EnsureDXCLibraries(std::span<const std::string> se
+     // TODO(dawn:766)
+     // Statically linked with dxcompiler.lib in UWP
+     // currently linked with dxcompiler.lib making CoreApp unable to activate
+-    // LoadDXIL and LoadDXCompiler will fail in UWP, but Initialize() can still be
++    // LoadDXCompiler will fail in UWP, but Initialize() can still be
+     // successfully executed.
+ 
+-    if (mDXILLib.Valid()) {
+-        // The libraries are already loaded, no need to load them again.
+-        DAWN_CHECK(mDXCompilerLib.Valid());
++    if (mDXCompilerLib.Valid()) {
++        // The library is already loaded, no need to load it again.
+         return {};
+     }
+ 
+-    DynamicLib dxilLib;
+-    std::string error;
+-    // DXIL must be loaded before DXC, otherwise shader signing is unavailable
+-    if (!dxilLib.Open("dxil.dll", searchPaths, &error)) {
+-        return DAWN_INTERNAL_ERROR(std::move(error));
+-    }
+-
+     DynamicLib dxCompilerLib;
++    std::string error;
+     if (!dxCompilerLib.Open("dxcompiler.dll", searchPaths, &error)) {
+         return DAWN_INTERNAL_ERROR(std::move(error));
+     }
+@@ -139,7 +132,6 @@ MaybeError PlatformFunctions::EnsureDXCLibraries(std::span<const std::string> se
+     }
+ 
+     mDXCompilerLib = std::move(dxCompilerLib);
+-    mDXILLib = std::move(dxilLib);
+     return {};
+ }
+ #endif  // DAWN_USE_BUILT_DXC
+diff --git a/src/dawn/native/d3d12/PlatformFunctionsD3D12.h b/src/dawn/native/d3d12/PlatformFunctionsD3D12.h
+index 110217ccd5dbe61756bdbf4636a99d1113a73567..4463e2feb7d81d9d5135f40b01c5eea7fa83ed86 100644
+--- a/src/dawn/native/d3d12/PlatformFunctionsD3D12.h
++++ b/src/dawn/native/d3d12/PlatformFunctionsD3D12.h
+@@ -92,7 +92,6 @@ class PlatformFunctions final : public d3d::PlatformFunctions {
+     DynamicLib mD3D12Lib;
+     DynamicLib mD3D11Lib;
+     DynamicLib mPIXEventRuntimeLib;
+-    DynamicLib mDXILLib;
+     DynamicLib mDXCompilerLib;
+ };
+ 
+diff --git a/src/dawn/tests/BUILD.gn b/src/dawn/tests/BUILD.gn
+index a64c2a2c06208798cf3ba9516337b26ae09e3595..22f636bf92fc42cdf105c7e3bfec91d85ddd6d58 100644
+--- a/src/dawn/tests/BUILD.gn
++++ b/src/dawn/tests/BUILD.gn
+@@ -100,7 +100,6 @@ if (!dawn_use_built_dxc && build_with_chromium && is_win) {
+   copy("copy_dxc_binary") {
+     sources = [
+       "$windows_sdk_path/bin/$windows_sdk_version/$target_cpu/dxcompiler.dll",
+-      "$windows_sdk_path/bin/$windows_sdk_version/$target_cpu/dxil.dll",
+     ]
+ 
+     outputs = [ "$root_out_dir/{{source_file_part}}" ]
+@@ -138,10 +137,7 @@ template("dawn_test") {
+         if (!defined(deps)) {
+           deps = []
+         }
+-        deps += [
+-          "${dawn_dxc_gn_dir}:copy_dxil_dll",
+-          "${dawn_dxc_gn_dir}:dxcompiler",
+-        ]
++        deps += [ "${dawn_dxc_gn_dir}:dxcompiler" ]
+       } else {
+         if (!defined(data_deps)) {
+           data_deps = []
+diff --git a/src/tint/utils/system/env_windows.cc b/src/tint/utils/system/env_windows.cc
+index a9ab976829f2e07e875dfed48dba09bbca24569d..5da1a67f79ca4fbe04b642d9a21f9fdf1901485d 100644
+--- a/src/tint/utils/system/env_windows.cc
++++ b/src/tint/utils/system/env_windows.cc
+@@ -29,6 +29,7 @@
+ 
+ #include <stdlib.h>
+ 
++#include <cstdlib>
+ #include <string_view>
+ 
+ #include "src/tint/utils/system/env.h"
+diff --git a/third_party/directx-shader-compiler/BUILD.gn b/third_party/directx-shader-compiler/BUILD.gn
+index bf261f14d1622305c26041d8beb23a5ac40e9f0e..3e14de74813899f671c84650982fdcc3d1e1ee43 100644
+--- a/third_party/directx-shader-compiler/BUILD.gn
++++ b/third_party/directx-shader-compiler/BUILD.gn
+@@ -239,6 +239,20 @@ cmake_configure_file("config-header") {
+     "WIN32_ELMCB_PCSTR=PCSTR",
+   ]
+ 
++  if (is_win && current_cpu == "arm") {
++    # win-arm32 compiles against the MinGW headers (__MINGW32__), where
++    # lib/Support/Windows/Process.inc requires these; DXC's CMake sets them for
++    # MINGW (cmake/config-ix.cmake).
++    values -= [
++      "HAVE_LIBPSAPI=",
++      "HAVE_LIBSHELL32=",
++    ]
++    values += [
++      "HAVE_LIBPSAPI=1",
++      "HAVE_LIBSHELL32=1",
++    ]
++  }
++
+   if (is_win) {
+     values += [
+       "HAVE_DECL_STRERROR_S=1",
+@@ -2417,14 +2431,3 @@ executable("dxc") {
+     "$dawn_dxc_dir/tools/clang/tools/dxclib/dxc.cpp",
+   ]
+ }
+-
+-# Define a target to copy the DXIL signing library, dxil.dll, to the output
+-# directory
+-if (is_win) {
+-  import("//build/config/win/visual_studio_version.gni")
+-  copy("copy_dxil_dll") {
+-    sources =
+-        [ "$windows_sdk_path/bin/$windows_sdk_version/$target_cpu/dxil.dll" ]
+-    outputs = [ "$root_out_dir/{{source_file_part}}" ]
+-  }
+-}

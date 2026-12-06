@@ -1,0 +1,84 @@
+diff --git a/src/arm/windows/init-by-logical-sys-info.c b/src/arm/windows/init-by-logical-sys-info.c
+index 815ecb770a5bc5c48c7dff049f50b111b427954a..7ff8ae4f9ab6944315249288e58c840c40568a3d 100644
+--- a/src/arm/windows/init-by-logical-sys-info.c
++++ b/src/arm/windows/init-by-logical-sys-info.c
+@@ -657,7 +657,7 @@ static bool parse_relation_cache_info(
+ 		info->Cache.Level,
+ 		info->Cache.Associativity,
+ 		info->Cache.LineSize,
+-		info->Cache.CacheSize,
++		(unsigned int)info->Cache.CacheSize,
+ 		info->Cache.Type);
+ 
+ 	struct cpuinfo_cache* current_cache = NULL;
+diff --git a/src/arm/windows/init.c b/src/arm/windows/init.c
+index a07fbe46a180aa701fac676c04bc1558ce8a3aae..7fe9a1b512a0b4e31268a7a27d8d71d1a7acffec 100644
+--- a/src/arm/windows/init.c
++++ b/src/arm/windows/init.c
+@@ -209,14 +209,37 @@ static struct woa_chip_info* get_system_info_from_registry(void) {
+ }
+ 
+ static void set_cpuinfo_isa_fields(void) {
++#if CPUINFO_ARCH_ARM
++	/* Windows on 32-bit ARM runs only on ARMv7 or later processors with Thumb-2,
++	 * VFPv3 and NEON (it executes Thumb-2 code only); the rest is queried. */
++	cpuinfo_isa.thumb = true;
++	cpuinfo_isa.thumb2 = true;
++	cpuinfo_isa.armv5e = true;
++	cpuinfo_isa.armv6 = true;
++	cpuinfo_isa.armv6k = true;
++	cpuinfo_isa.armv7 = true;
++	cpuinfo_isa.armv8 = IsProcessorFeaturePresent(PF_ARM_V8_INSTRUCTIONS_AVAILABLE) != 0;
++	cpuinfo_isa.idiv = IsProcessorFeaturePresent(PF_ARM_DIVIDE_INSTRUCTION_AVAILABLE) != 0;
++	cpuinfo_isa.vfpv2 = true;
++	cpuinfo_isa.vfpv3 = true;
++	cpuinfo_isa.d32 = IsProcessorFeaturePresent(PF_ARM_VFP_32_REGISTERS_AVAILABLE) != 0;
++	cpuinfo_isa.neon = IsProcessorFeaturePresent(PF_ARM_NEON_INSTRUCTIONS_AVAILABLE) != 0;
++	/* VFPv4 (fused multiply-add) includes the half-precision conversions. */
++	cpuinfo_isa.fma = IsProcessorFeaturePresent(PF_ARM_FMAC_INSTRUCTIONS_AVAILABLE) != 0;
++	cpuinfo_isa.fp16 = cpuinfo_isa.fma;
++#endif
++#if CPUINFO_ARCH_ARM64
+ 	cpuinfo_isa.atomics = IsProcessorFeaturePresent(PF_ARM_V81_ATOMIC_INSTRUCTIONS_AVAILABLE) != 0;
++#endif
+ 
+ 	const bool dotprod = IsProcessorFeaturePresent(PF_ARM_V82_DP_INSTRUCTIONS_AVAILABLE) != 0;
+ 	cpuinfo_isa.dot = dotprod;
+ 
++#if CPUINFO_ARCH_ARM64
+ 	cpuinfo_isa.sve = IsProcessorFeaturePresent(PF_ARM_SVE_INSTRUCTIONS_AVAILABLE) != 0;
+ 	cpuinfo_isa.sve2 = IsProcessorFeaturePresent(PF_ARM_SVE2_INSTRUCTIONS_AVAILABLE) != 0;
+ 	cpuinfo_isa.i8mm = IsProcessorFeaturePresent(PF_ARM_V82_I8MM_INSTRUCTIONS_AVAILABLE) != 0;
++#endif
+ 	cpuinfo_isa.jscvt = IsProcessorFeaturePresent(PF_ARM_V83_JSCVT_INSTRUCTIONS_AVAILABLE) != 0;
+ 	cpuinfo_isa.fcma = IsProcessorFeaturePresent(PF_ARM_FMAC_INSTRUCTIONS_AVAILABLE) != 0;
+ 	// FEAT_FP16 Implies FEAT_FHM in 8.4
+@@ -224,6 +247,7 @@ static void set_cpuinfo_isa_fields(void) {
+ 	cpuinfo_isa.fhm = IsProcessorFeaturePresent(PF_ARM_V82_FP16_INSTRUCTIONS_AVAILABLE) != 0;
+ 	cpuinfo_isa.fp16arith = cpuinfo_isa.fhm;
+ 
++#if CPUINFO_ARCH_ARM64
+ 	cpuinfo_isa.sme = IsProcessorFeaturePresent(PF_ARM_SME_INSTRUCTIONS_AVAILABLE) != 0;
+ 	cpuinfo_isa.sme2 = IsProcessorFeaturePresent(PF_ARM_SME2_INSTRUCTIONS_AVAILABLE) != 0;
+ 	cpuinfo_isa.sme2p1 = IsProcessorFeaturePresent(PF_ARM_SME2_1_INSTRUCTIONS_AVAILABLE) != 0;
+@@ -240,6 +264,7 @@ static void set_cpuinfo_isa_fields(void) {
+ 	// https://developer.arm.com/documentation/101427/0102/Register-descriptions/Scalable-vector-extensions--SVE--registers/ZCR-EL1--SVE-Control-Register--EL1
+ 	cpuinfo_isa.svelen =
+ 		cpuinfo_isa.sve ? 128 / 8 : 0; // This value is in bytes, see cpuinfo_get_max_arm_sve_length
++#endif
+ 
+ 	// TODO : Fetch from feature registers when available
+ 	// cpuinfo_isa.smelen = 0;
+diff --git a/src/cpuinfo/internal-api.h b/src/cpuinfo/internal-api.h
+index d84b26a89cfc38e726216688e490f50799f31455..3ef6f1957dc21ed49bea8d14e8c6de376912a212 100644
+--- a/src/cpuinfo/internal-api.h
++++ b/src/cpuinfo/internal-api.h
+@@ -51,7 +51,7 @@ CPUINFO_PRIVATE void cpuinfo_x86_mach_init(void);
+ CPUINFO_PRIVATE void cpuinfo_x86_linux_init(void);
+ CPUINFO_PRIVATE void cpuinfo_x86_freebsd_init(void);
+ #if defined(_WIN32) || defined(__CYGWIN__)
+-#if CPUINFO_ARCH_ARM64
++#if CPUINFO_ARCH_ARM || CPUINFO_ARCH_ARM64
+ CPUINFO_PRIVATE BOOL CALLBACK cpuinfo_arm_windows_init(PINIT_ONCE init_once, PVOID parameter, PVOID* context);
+ #else
+ CPUINFO_PRIVATE BOOL CALLBACK cpuinfo_x86_windows_init(PINIT_ONCE init_once, PVOID parameter, PVOID* context);

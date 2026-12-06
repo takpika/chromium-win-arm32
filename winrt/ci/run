@@ -1,0 +1,14 @@
+#!/bin/bash
+# run <script.sh|script.py|command> [args...]: runs in the builder image (winrt/ci/Dockerfile, built as winrt-builder by
+# the workflows' "docker build" step) with /home/winrt shared with the runner and this repository's checkout at
+# /home/winrt/repo; a *.sh
+# or *.py argument is a script of winrt/ci. It runs as the image's root: the one mount made inside,
+# build/vs_toolchain.py's ciopfs (FUSE), is then made directly (fusermount refuses a uid without a passwd entry), and
+# needs only /dev/fuse, CAP_SYS_ADMIN, and mount not denied by AppArmor (Docker's default profile denies it). What it
+# writes under /home/winrt is root's; the workflows' runner-side steps on those trees use sudo.
+case "$1" in
+  *.sh) set -- bash "/home/winrt/repo/winrt/ci/$1" "${@:2}" ;;
+  *.py) set -- python3 "/home/winrt/repo/winrt/ci/$1" "${@:2}" ;;
+esac
+exec docker run --rm --device /dev/fuse --cap-add SYS_ADMIN --security-opt apparmor=unconfined \
+  -v /home/winrt:/home/winrt -v "${GITHUB_WORKSPACE:-$PWD}:/home/winrt/repo" -e GITHUB_REPOSITORY winrt-builder "$@"

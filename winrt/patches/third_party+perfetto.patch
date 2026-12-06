@@ -1,0 +1,78 @@
+diff --git a/src/base/time.cc b/src/base/time.cc
+index fbd9a231351446ab8218bba0047b5945980a36c2..0ee33a766057de8b16ec9b3bc27f3c711670500a 100644
+--- a/src/base/time.cc
++++ b/src/base/time.cc
+@@ -32,7 +32,7 @@ namespace perfetto {
+ namespace base {
+ 
+ #if PERFETTO_BUILDFLAG(PERFETTO_OS_WIN)
+-#if !PERFETTO_BUILDFLAG(PERFETTO_ARCH_CPU_ARM64)
++#if !(PERFETTO_BUILDFLAG(PERFETTO_ARCH_CPU_ARM64) || defined(__arm__) || defined(_M_ARM))
+ namespace {
+ 
+ // Returns the current value of the performance counter.
+@@ -111,7 +111,7 @@ double TSCTicksPerSecond() {
+ }
+ 
+ }  // namespace
+-#endif  // !PERFETTO_BUILDFLAG(PERFETTO_ARCH_CPU_ARM64)
++#endif  // !(PERFETTO_BUILDFLAG(PERFETTO_ARCH_CPU_ARM64) || defined(__arm__) || defined(_M_ARM))
+ 
+ TimeNanos GetWallTimeNs() {
+   LARGE_INTEGER freq;
+@@ -124,7 +124,7 @@ TimeNanos GetWallTimeNs() {
+ }
+ 
+ TimeNanos GetThreadCPUTimeNs() {
+-#if PERFETTO_BUILDFLAG(PERFETTO_ARCH_CPU_ARM64)
++#if (PERFETTO_BUILDFLAG(PERFETTO_ARCH_CPU_ARM64) || defined(__arm__) || defined(_M_ARM))
+   // QueryThreadCycleTime versus TSCTicksPerSecond doesn't have much relation to
+   // actual elapsed time on Windows on Arm, because QueryThreadCycleTime is
+   // backed by the actual number of CPU cycles executed, rather than a
+@@ -140,7 +140,7 @@ TimeNanos GetThreadCPUTimeNs() {
+       user_ftime.dwHighDateTime * 0x100000000 + user_ftime.dwLowDateTime;
+ 
+   return TimeNanos((kernel_time + user_time) * 100);
+-#else   // !PERFETTO_BUILDFLAG(PERFETTO_ARCH_CPU_ARM64)
++#else   // !(PERFETTO_BUILDFLAG(PERFETTO_ARCH_CPU_ARM64) || defined(__arm__) || defined(_M_ARM))
+   // Get the number of TSC ticks used by the current thread.
+   ULONG64 thread_cycle_time = 0;
+   ::QueryThreadCycleTime(GetCurrentThread(), &thread_cycle_time);
+@@ -156,7 +156,7 @@ TimeNanos GetThreadCPUTimeNs() {
+   constexpr int64_t kNanosecondsPerSecond = 1000 * 1000 * 1000;
+   return TimeNanos(
+       static_cast<int64_t>(thread_time_seconds * kNanosecondsPerSecond));
+-#endif  // !PERFETTO_BUILDFLAG(PERFETTO_ARCH_CPU_ARM64)
++#endif  // !(PERFETTO_BUILDFLAG(PERFETTO_ARCH_CPU_ARM64) || defined(__arm__) || defined(_M_ARM))
+ }
+ 
+ void SleepMicroseconds(unsigned interval_us) {
+@@ -168,11 +168,11 @@ void SleepMicroseconds(unsigned interval_us) {
+ }
+ 
+ void InitializeTime() {
+-#if !PERFETTO_BUILDFLAG(PERFETTO_ARCH_CPU_ARM64)
++#if !(PERFETTO_BUILDFLAG(PERFETTO_ARCH_CPU_ARM64) || defined(__arm__) || defined(_M_ARM))
+   // Make an early first call to TSCTicksPerSecond() to start 50 ms elapsed time
+   // (see comment in TSCTicksPerSecond()).
+   TSCTicksPerSecond();
+-#endif  // !PERFETTO_BUILDFLAG(PERFETTO_ARCH_CPU_ARM64)
++#endif  // !(PERFETTO_BUILDFLAG(PERFETTO_ARCH_CPU_ARM64) || defined(__arm__) || defined(_M_ARM))
+ }
+ 
+ #else  // PERFETTO_BUILDFLAG(PERFETTO_OS_WIN)
+diff --git a/src/tracing/platform_windows.cc b/src/tracing/platform_windows.cc
+index 27b1e62279a7519dbe8f7ba98f15e02e09d9958d..c137ed866c6bb401a023d5bdacee9b77fc354219 100644
+--- a/src/tracing/platform_windows.cc
++++ b/src/tracing/platform_windows.cc
+@@ -31,7 +31,9 @@
+ // This magic is from chromium's base/threading/thread_local_storage_win.cc
+ // which in turn is from http://www.codeproject.com/threads/tls.asp.
+ 
+-#ifdef _WIN64
++// C names carry a leading underscore only on x86; 32-bit ARM, like the 64-bit
++// targets, uses them undecorated.
++#if defined(_WIN64) || defined(_M_ARM)
+ #pragma comment(linker, "/INCLUDE:_tls_used")
+ #pragma comment(linker, "/INCLUDE:perfetto_thread_callback_base")
+ #else

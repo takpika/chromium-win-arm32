@@ -1,0 +1,40 @@
+diff --git a/core/fxcrt/fx_memory.cpp b/core/fxcrt/fx_memory.cpp
+index 89170ea1e8894c97ed771f310b9ead60f6520d9e..f9d906f3109ea41dc518a3864326edb704db7e7d 100644
+--- a/core/fxcrt/fx_memory.cpp
++++ b/core/fxcrt/fx_memory.cpp
+@@ -90,7 +90,7 @@ void* FX_AlignedAlloc(size_t size, size_t alignment) {
+   DCHECK(std::has_single_bit(alignment));
+   DCHECK_EQ(alignment % sizeof(void*), 0u);
+   void* ptr = nullptr;
+-#if defined(COMPILER_MSVC)
++#if BUILDFLAG(IS_WIN)
+   ptr = _aligned_malloc(size, alignment);
+ #elif BUILDFLAG(IS_ANDROID)
+   // Android technically supports posix_memalign(), but does not expose it in
+diff --git a/core/fxcrt/fx_memory.h b/core/fxcrt/fx_memory.h
+index 9191dc863d9e7c0f79d49883be861323b6184d89..818152227c33dbced70d279f6e89b0814994bc36 100644
+--- a/core/fxcrt/fx_memory.h
++++ b/core/fxcrt/fx_memory.h
+@@ -22,9 +22,12 @@ void FXMEM_DefaultFree(void* pointer);
+ #ifdef __cplusplus
+ }  // extern "C"
+ 
++#include "build/build_config.h"
+ #include "core/fxcrt/compiler_specific.h"
+ 
+-#if defined(COMPILER_MSVC)
++// Windows C runtimes (with any compiler) have _aligned_malloc/_aligned_free
++// rather than posix_memalign; see FX_AlignedAlloc().
++#if BUILDFLAG(IS_WIN)
+ #include <malloc.h>
+ #else
+ #include <stdlib.h>
+@@ -80,7 +83,7 @@ NOINLINE void FX_OutOfMemoryTerminate(size_t size);
+ void* FX_AlignedAlloc(size_t size, size_t alignment);
+ 
+ inline void FX_AlignedFree(void* ptr) {
+-#if defined(COMPILER_MSVC)
++#if BUILDFLAG(IS_WIN)
+   _aligned_free(ptr);
+ #else
+   free(ptr);

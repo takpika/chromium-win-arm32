@@ -1,0 +1,165 @@
+diff --git a/gni/snapshot_toolchain.gni b/gni/snapshot_toolchain.gni
+index 37ed262640d048a6fa5923279ae0388c1c0ae766..82075f4e35c2db588b820de304f5ec8a3b8d4b3a 100644
+--- a/gni/snapshot_toolchain.gni
++++ b/gni/snapshot_toolchain.gni
+@@ -60,6 +60,10 @@ if (v8_snapshot_toolchain == "") {
+              current_cpu == "arm") {
+     # Trying to compile 32-bit arm on arm64. Good luck!
+     v8_snapshot_toolchain = current_toolchain
++  } else if (host_cpu == "arm64" && current_cpu == "arm") {
++    # 32-bit arm for another OS on an arm64 host (e.g. win/arm on linux/arm64):
++    # the host OS's 32-bit arm toolchain, as for the same-OS case above.
++    v8_snapshot_toolchain = "//build/toolchain/${host_os}:clang_arm"
+   } else if (host_cpu == "x64" && v8_current_cpu == "mips64") {
+     # We don't support snapshot generation for big-endian targets,
+     # therefore snapshots will need to be built using native mksnapshot
+diff --git a/src/base/debug/stack_trace_win.cc b/src/base/debug/stack_trace_win.cc
+index f981bec6101975e8100d726ff6ad7e062359ebe9..53b6142e72ffef23bc8a36d50b4ae692ebd8c334 100644
+--- a/src/base/debug/stack_trace_win.cc
++++ b/src/base/debug/stack_trace_win.cc
+@@ -207,6 +207,12 @@ void StackTrace::InitTrace(const CONTEXT* context_record) {
+ #else
+ #error Unsupported Arch
+ #endif
++#elif defined(_M_ARM)
++  // 32-bit ARM (Thumb-2): r11 is the frame pointer on Windows.
++  int machine_type = IMAGE_FILE_MACHINE_ARMNT;
++  stack_frame.AddrPC.Offset = context_record->Pc;
++  stack_frame.AddrFrame.Offset = context_record->R11;
++  stack_frame.AddrStack.Offset = context_record->Sp;
+ #else
+   int machine_type = IMAGE_FILE_MACHINE_I386;
+   stack_frame.AddrPC.Offset = context_record->Eip;
+diff --git a/src/base/platform/platform-win32.cc b/src/base/platform/platform-win32.cc
+index 11f977264c95a0932966691819da568ab95c2b26..69726abc28a0fbaf821b705b33ba0e9d82eeac32 100644
+--- a/src/base/platform/platform-win32.cc
++++ b/src/base/platform/platform-win32.cc
+@@ -81,8 +81,6 @@ inline void MemoryFence() {
+   __asm__ __volatile__("xchgl %%eax,%0 ":"=r" (barrier));
+ }
+ 
+-#endif  // __MINGW64_VERSION_MAJOR
+-
+ 
+ int localtime_s(tm* out_tm, const time_t* time) {
+   tm* posix_local_time_struct = localtime_r(time, out_tm);
+@@ -134,6 +132,11 @@ int strncpy_s(char* dest, size_t dest_size, const char* source, size_t count) {
+   return 0;
+ }
+ 
++// mingw-w64 declares these _s functions itself (inline, or provided by the
++// Microsoft C runtime it targets), so the replacements are for the older
++// MinGW only, like the definitions above.
++#endif  // __MINGW64_VERSION_MAJOR
++
+ #endif  // __MINGW32__
+ 
+ namespace v8 {
+diff --git a/src/base/platform/time.cc b/src/base/platform/time.cc
+index 8c824e3aca1831446a844b2b30379e28e0cdff18..2d2c3f6dbf9b2985e1e68f800c0755b5dc2b0cb8 100644
+--- a/src/base/platform/time.cc
++++ b/src/base/platform/time.cc
+@@ -703,7 +703,7 @@ TimeTicks InitialTimeTicksNowFunction() {
+   return g_time_ticks_now_function();
+ }
+ 
+-#if V8_HOST_ARCH_ARM64
++#if V8_HOST_ARCH_ARM64 || V8_HOST_ARCH_ARM
+ // From MSDN, FILETIME "Contains a 64-bit value representing the number of
+ // 100-nanosecond intervals since January 1, 1601 (UTC)."
+ int64_t FileTimeToMicroseconds(const FILETIME& ft) {
+@@ -782,7 +782,10 @@ bool ThreadTicks::IsSupported() {
+ #elif defined(__PASE__)
+   // Thread CPU time accounting is unavailable in PASE
+   return false;
+-#elif (defined(_POSIX_THREAD_CPUTIME) && (_POSIX_THREAD_CPUTIME >= 0)) || \
++// mingw-w64's <time.h> defines _POSIX_THREAD_CPUTIME (for winpthreads'
++// clock_gettime); Windows takes its own branch below.
++#elif (!V8_OS_WIN && defined(_POSIX_THREAD_CPUTIME) &&                   \
++       (_POSIX_THREAD_CPUTIME >= 0)) ||                                  \
+     defined(V8_OS_DARWIN) || defined(V8_OS_ANDROID) ||                    \
+     defined(V8_OS_SOLARIS) || defined(V8_OS_ZOS)
+   return true;
+@@ -804,7 +807,8 @@ ThreadTicks ThreadTicks::Now() {
+   return ThreadTicks(ComputeThreadTicks());
+ #elif V8_OS_FUCHSIA
+   return ThreadTicks(GetFuchsiaThreadTicks());
+-#elif (defined(_POSIX_THREAD_CPUTIME) && (_POSIX_THREAD_CPUTIME >= 0)) || \
++#elif (!V8_OS_WIN && defined(_POSIX_THREAD_CPUTIME) &&                   \
++       (_POSIX_THREAD_CPUTIME >= 0)) ||                                  \
+     defined(V8_OS_ANDROID) || defined(V8_OS_ZOS)
+   return ThreadTicks(ClockNow(CLOCK_THREAD_CPUTIME_ID));
+ #elif V8_OS_SOLARIS
+@@ -821,7 +825,7 @@ ThreadTicks ThreadTicks::Now() {
+ ThreadTicks ThreadTicks::GetForThread(const HANDLE& thread_handle) {
+   DCHECK(IsSupported());
+ 
+-#if V8_HOST_ARCH_ARM64
++#if V8_HOST_ARCH_ARM64 || V8_HOST_ARCH_ARM
+   // QueryThreadCycleTime versus TSCTicksPerSecond doesn't have much relation to
+   // actual elapsed time on Windows on Arm, because QueryThreadCycleTime is
+   // backed by the actual number of CPU cycles executed, rather than a
+@@ -859,12 +863,12 @@ bool ThreadTicks::IsSupportedWin() {
+ 
+ // static
+ void ThreadTicks::WaitUntilInitializedWin() {
+-#ifndef V8_HOST_ARCH_ARM64
++#if !V8_HOST_ARCH_ARM64 && !V8_HOST_ARCH_ARM
+   while (TSCTicksPerSecond() == 0) ::Sleep(10);
+ #endif
+ }
+ 
+-#ifndef V8_HOST_ARCH_ARM64
++#if !V8_HOST_ARCH_ARM64 && !V8_HOST_ARCH_ARM
+ double ThreadTicks::TSCTicksPerSecond() {
+   DCHECK(IsSupported());
+ 
+@@ -923,7 +927,7 @@ double ThreadTicks::TSCTicksPerSecond() {
+ 
+   return tsc_ticks_per_second;
+ }
+-#endif  // !defined(V8_HOST_ARCH_ARM64)
++#endif  // !V8_HOST_ARCH_ARM64 && !V8_HOST_ARCH_ARM
+ #endif  // V8_OS_WIN
+ 
+ }  // namespace base
+diff --git a/src/base/platform/time.h b/src/base/platform/time.h
+index 813241ecbb059089f9d459f47f20a6cde4059d72..d204cbbc03bbd87e57d1c953581a7abd6d5ae086 100644
+--- a/src/base/platform/time.h
++++ b/src/base/platform/time.h
+@@ -498,7 +498,7 @@ class V8_BASE_EXPORT ThreadTicks final
+   explicit constexpr ThreadTicks(int64_t ticks) : TimeBase(ticks) {}
+ 
+ #if V8_OS_WIN
+-#if V8_HOST_ARCH_ARM64
++#if V8_HOST_ARCH_ARM64 || V8_HOST_ARCH_ARM
+   // TSCTicksPerSecond is not supported on Windows on Arm systems because the
+   // cycle-counting methods use the actual CPU cycle count, and not a consistent
+   // incrementing counter.
+diff --git a/src/heap/base/asm/arm/push_registers_asm.cc b/src/heap/base/asm/arm/push_registers_asm.cc
+index ccf0444b90c98628faa917fabce99dd5ab10bbc8..2ef9100f8b81538244944965aefc493729e8de65 100644
+--- a/src/heap/base/asm/arm/push_registers_asm.cc
++++ b/src/heap/base/asm/arm/push_registers_asm.cc
+@@ -18,8 +18,10 @@
+ // https://en.wikipedia.org/wiki/Calling_convention#ARM_(A32)
+ // http://infocenter.arm.com/help/index.jsp?topic=/com.arm.doc.faqs/ka4127.html
+ asm(".globl PushAllRegistersAndIterateStack             \n"
++#if !defined(_WIN32)
+     ".type PushAllRegistersAndIterateStack, %function   \n"
+     ".hidden PushAllRegistersAndIterateStack            \n"
++#endif  // !defined(_WIN32)
+     "PushAllRegistersAndIterateStack:                   \n"
+     // Push all callee-saved registers and save return address.
+     // Only {r4-r11} are callee-saved registers. Push r3 in addition to align
+@@ -37,9 +39,9 @@ asm(".globl PushAllRegistersAndIterateStack             \n"
+     "  add sp, sp, #36                                  \n"
+     // Pop lr into pc which returns and switches mode if needed.
+     "  pop {pc}                                         \n"
+-#if !defined(__APPLE__)
++#if !defined(__APPLE__) && !defined(_WIN32)
+     ".Lfunc_end0:                                       \n"
+     ".size PushAllRegistersAndIterateStack, "
+     ".Lfunc_end0-PushAllRegistersAndIterateStack\n"
+-#endif  // !defined(__APPLE__)
++#endif  // !defined(__APPLE__) && !defined(_WIN32)
+     );

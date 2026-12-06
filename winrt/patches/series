@@ -1,0 +1,14 @@
+third_party/angle third_party+angle.patch
+third_party/boringssl/src third_party+boringssl+src.patch
+third_party/cpuinfo/src third_party+cpuinfo+src.patch
+third_party/dawn third_party+dawn.patch
+third_party/dawn/third_party/directx-shader-compiler/src third_party+dawn+third_party+directx-shader-compiler+src.patch
+third_party/ffmpeg third_party+ffmpeg.patch
+third_party/flac third_party+flac.patch
+third_party/libaom/source/libaom third_party+libaom+source+libaom.patch
+third_party/libvpx/source/libvpx third_party+libvpx+source+libvpx.patch
+third_party/litert/src third_party+litert+src.patch
+third_party/pdfium third_party+pdfium.patch
+third_party/perfetto third_party+perfetto.patch
+third_party/swiftshader third_party+swiftshader.patch
+v8 v8.patch

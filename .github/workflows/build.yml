@@ -1,0 +1,225 @@
+# Windows on ARM32 build of Chromium on GitHub-hosted runners: the port toolchain (cached), then two flavors
+# (Chrome's and Chromium's media codec sets), each built in a chain of stages and packaged as a zip and an installer.
+# A tag v* also publishes the packages as a GitHub release.
+name: Build
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  toolchain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 358
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: winrt
+          fetch-depth: 1
+      - id: key
+        run: echo "key=sdk-${{ hashFiles('winrt/toolchains/**', 'winrt/ci/Dockerfile', 'winrt/ci/checkout.sh', 'winrt/ci/hooks.sh', 'winrt/ci/toolchain.sh', 'winrt/ci/win-toolchain-hash') }}" >> "$GITHUB_OUTPUT"
+      - run: sudo mkdir -p /home/winrt && sudo chown "$(id -u):$(id -g)" /home/winrt
+      - id: cache
+        uses: actions/cache/restore@v4
+        with:
+          key: ${{ steps.key.outputs.key }}
+          path: /home/winrt/sdk
+          lookup-only: true
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: docker build -t winrt-builder -f winrt/ci/Dockerfile winrt/ci
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          winrt/ci/run checkout.sh "$GITHUB_SHA"
+          winrt/ci/run toolchain.sh
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          key: ${{ steps.key.outputs.key }}
+          path: /home/winrt/sdk
+
+  # Each flavor is a chain of up to eight stages: a stage runs only when the flavor's previous stage handed its build
+  # on (result continue); after finished or failed the rest of the chain is skipped.
+  chrome_1:
+    needs: [toolchain]
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 1
+      flavor: chrome
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  chrome_2:
+    needs: [toolchain, chrome_1]
+    if: needs.chrome_1.outputs.result == 'continue'
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 2
+      flavor: chrome
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  chrome_3:
+    needs: [toolchain, chrome_2]
+    if: needs.chrome_2.outputs.result == 'continue'
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 3
+      flavor: chrome
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  chrome_4:
+    needs: [toolchain, chrome_3]
+    if: needs.chrome_3.outputs.result == 'continue'
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 4
+      flavor: chrome
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  chrome_5:
+    needs: [toolchain, chrome_4]
+    if: needs.chrome_4.outputs.result == 'continue'
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 5
+      flavor: chrome
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  chrome_6:
+    needs: [toolchain, chrome_5]
+    if: needs.chrome_5.outputs.result == 'continue'
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 6
+      flavor: chrome
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  chrome_7:
+    needs: [toolchain, chrome_6]
+    if: needs.chrome_6.outputs.result == 'continue'
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 7
+      flavor: chrome
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  chrome_8:
+    needs: [toolchain, chrome_7]
+    if: needs.chrome_7.outputs.result == 'continue'
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 8
+      flavor: chrome
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  chromium_1:
+    needs: [toolchain]
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 1
+      flavor: chromium
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  chromium_2:
+    needs: [toolchain, chromium_1]
+    if: needs.chromium_1.outputs.result == 'continue'
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 2
+      flavor: chromium
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  chromium_3:
+    needs: [toolchain, chromium_2]
+    if: needs.chromium_2.outputs.result == 'continue'
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 3
+      flavor: chromium
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  chromium_4:
+    needs: [toolchain, chromium_3]
+    if: needs.chromium_3.outputs.result == 'continue'
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 4
+      flavor: chromium
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  chromium_5:
+    needs: [toolchain, chromium_4]
+    if: needs.chromium_4.outputs.result == 'continue'
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 5
+      flavor: chromium
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  chromium_6:
+    needs: [toolchain, chromium_5]
+    if: needs.chromium_5.outputs.result == 'continue'
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 6
+      flavor: chromium
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  chromium_7:
+    needs: [toolchain, chromium_6]
+    if: needs.chromium_6.outputs.result == 'continue'
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 7
+      flavor: chromium
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  chromium_8:
+    needs: [toolchain, chromium_7]
+    if: needs.chromium_7.outputs.result == 'continue'
+    uses: ./.github/workflows/stage.yml
+    with:
+      stage: 8
+      flavor: chromium
+      sdk_key: ${{ needs.toolchain.outputs.key }}
+
+  # After both chains: skipped stages (a flavor finished early) are not failures; a failed stage stops the release.
+  release:
+    needs: [chrome_1, chrome_2, chrome_3, chrome_4, chrome_5, chrome_6, chrome_7, chrome_8, chromium_1, chromium_2, chromium_3, chromium_4, chromium_5, chromium_6, chromium_7, chromium_8]
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: dist
+          merge-multiple: true
+      # Both packagings, each a zip and an installer: a run whose last stage ran out of time has none to publish.
+      - run: |
+          ls -la dist
+          for f in chrome chromium; do
+            ls dist/$f-*-win-arm32.zip dist/$f-*-win-arm32-installer.exe > /dev/null
+          done
+      - if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --title "$GITHUB_REF_NAME" --notes-file - <<EOF
+          Chromium $(ls dist | sed -n 's/^chromium-\(.*\)-win-arm32.zip$/\1/p') for Windows on ARM32 (Windows RT 8.1 / Windows 11 on ARM, 32-bit ARM).
+
+          - chromium-*-win-arm32.zip: Chromium layout (chrome-win/), open media codecs only.
+          - chrome-*-win-arm32.zip: Chrome layout (Chrome-bin/), with H.264/AAC and the other proprietary codecs.
+
+          - *-installer.exe: installers of the two builds (install per user, like Chromium's mini_installer).
+
+          Zips: unzip and run chrome.exe.
+          EOF

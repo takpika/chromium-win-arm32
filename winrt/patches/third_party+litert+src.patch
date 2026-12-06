@@ -1,0 +1,16 @@
+diff --git a/litert/cc/internal/litert_shared_library_windows.h b/litert/cc/internal/litert_shared_library_windows.h
+index dbdc5f14e6e3852c7b2ddb84852bee7dc1a99d42..c442f6712b2cb04464df38f655d0b446f6ec8eec 100644
+--- a/litert/cc/internal/litert_shared_library_windows.h
++++ b/litert/cc/internal/litert_shared_library_windows.h
+@@ -127,7 +127,10 @@ inline void* DlSym(void* handle, const char* symbol) {
+     handle = GetModuleHandle(NULL);
+   }
+ 
+-  void* address = GetProcAddress(static_cast<HMODULE>(handle), symbol);
++  // GetProcAddress returns a function pointer (FARPROC); converting it to void*
++  // needs a cast outside MSVC's language extensions.
++  void* address = reinterpret_cast<void*>(
++      GetProcAddress(static_cast<HMODULE>(handle), symbol));
+   if (!address) {
+     DWORD error = GetLastError();
+     g_last_error = "Failed to find symbol '" + std::string(symbol) +

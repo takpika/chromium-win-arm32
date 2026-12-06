@@ -1,0 +1,17 @@
+diff --git a/BUILD.gn b/BUILD.gn
+index 3e1af3bc00c5e57a3a4b605952da11686e597225..2c32e2f3db07cafee9a657d3c5e0c72c1452e312 100644
+--- a/BUILD.gn
++++ b/BUILD.gn
+@@ -426,7 +426,11 @@ config("build_id_config") {
+   ldflags = [ "-Wl,--build-id" ]
+ }
+ 
+-_use_copy_compiler_dll = angle_has_build && is_win
++# Windows on 32-bit ARM: Microsoft ships no ARM32 redistributable of
++# d3dcompiler_47.dll in any Windows SDK (Redist/D3D: x86, x64, and arm64 from
++# 10.0.22621). Every ARM32 Windows has it in its system directory, which
++# Chromium's LoadD3DCompiler() and ANGLE fall back to when no copy is shipped.
++_use_copy_compiler_dll = angle_has_build && is_win && target_cpu != "arm"
+ 
+ if (_use_copy_compiler_dll) {
+   copy("copy_compiler_dll") {

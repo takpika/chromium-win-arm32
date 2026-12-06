@@ -1,0 +1,113 @@
+diff --git a/include/dxc/Support/Global.h b/include/dxc/Support/Global.h
+index 3a6c0aaa5e296873272d108e5a07dd9d16f66b3f..fb5751943c621f027cf5687ce5ebc95eecf72b6c 100644
+--- a/include/dxc/Support/Global.h
++++ b/include/dxc/Support/Global.h
+@@ -229,7 +229,7 @@ template <typename T> T *VerifyNullAndThrow(T *p) {
+ }
+ #define VNT(__p) VerifyNullAndThrow(__p)
+ 
+-#ifdef _MSC_VER
++#ifdef _WIN32
+ 
+ extern "C" __declspec(dllimport) void __stdcall OutputDebugStringA(
+     const char *msg);
+@@ -279,7 +279,7 @@ inline void OutputDebugFormatA(const char *pszFormat, ...) {
+   }
+ }
+ 
+-#endif // _MSC_VER
++#endif // _WIN32
+ 
+ #ifndef NDEBUG
+ 
+diff --git a/include/dxc/Support/WinIncludes.h b/include/dxc/Support/WinIncludes.h
+index b1c25ec392978515f9998a91f5fbbd92d9f4a10b..6a13c4ca0bdde57ab598f3ce9e5d29dfb90c7132 100644
+--- a/include/dxc/Support/WinIncludes.h
++++ b/include/dxc/Support/WinIncludes.h
+@@ -10,7 +10,7 @@
+ 
+ #pragma once
+ 
+-#ifdef _MSC_VER
++#ifdef _WIN32
+ 
+ // mingw-w64 tends to define it as 0x0502 in its headers.
+ #undef _WIN32_WINNT
+@@ -38,7 +38,6 @@
+ #define NOMCX 1
+ #define WIN32_LEAN_AND_MEAN 1
+ #define VC_EXTRALEAN 1
+-#define NONAMELESSSTRUCT 1
+ 
+ #include <ObjIdl.h>
+ #include <atlbase.h> // atlbase.h needs to come before strsafe.h
+@@ -61,7 +60,7 @@ template <class T> void swap(CComHeapPtr<T> &a, CComHeapPtr<T> &b) {
+   b.m_pData = c;
+ }
+ 
+-#else // _MSC_VER
++#else // _WIN32
+ 
+ #include "dxc/WinAdapter.h"
+ 
+@@ -119,7 +118,7 @@ template <class T> struct _ENUM_FLAG_SIZED_INTEGER {
+ #define DEFINE_ENUM_FLAG_OPERATORS(ENUMTYPE) // NOP, C allows these operators.
+ #endif
+ 
+-#endif // _MSC_VER
++#endif // _WIN32
+ 
+ /// DxcCoGetMalloc
+ #if defined(_WIN32) && !defined(DXC_DISABLE_ALLOCATOR_OVERRIDES)
+diff --git a/include/dxc/WinAdapter.h b/include/dxc/WinAdapter.h
+index 986149217f067832eb1216c431e1677550629160..7f749843b8c5bcd72bdc5753a64d2a115a20d9c3 100644
+--- a/include/dxc/WinAdapter.h
++++ b/include/dxc/WinAdapter.h
+@@ -1051,6 +1051,12 @@ public:
+ 
+ #endif // __cplusplus
+ 
++#else // _WIN32
++
++// On Windows the SAL annotations come from the Windows SDK's sal.h, which MSVC's
++// C runtime headers include implicitly and mingw-w64's do not.
++#include <sal.h>
++
+ #endif // _WIN32
+ 
+ #endif // LLVM_SUPPORT_WIN_ADAPTER_H
+diff --git a/lib/DXIL/DxilResourceBase.cpp b/lib/DXIL/DxilResourceBase.cpp
+index 4d74747b7a72d075f66ebbcd34a8ee9547cef29b..ddbcf167c44a5e5125250d94d7d16be9cfc3eedc 100644
+--- a/lib/DXIL/DxilResourceBase.cpp
++++ b/lib/DXIL/DxilResourceBase.cpp
+@@ -10,6 +10,7 @@
+ #include "dxc/DXIL/DxilResourceBase.h"
+ #include "dxc/Support/Global.h"
+ #include "llvm/IR/Constant.h"
++#include <stdlib.h> // _countof on Windows
+ 
+ namespace hlsl {
+ 
+diff --git a/tools/clang/lib/Basic/LangOptions.cpp b/tools/clang/lib/Basic/LangOptions.cpp
+index 87d207400e99bbe1ad39c1cb0a48789fab4fafb4..5a835bf6477839249122c50d8a0a3cac92a8a296 100644
+--- a/tools/clang/lib/Basic/LangOptions.cpp
++++ b/tools/clang/lib/Basic/LangOptions.cpp
+@@ -16,14 +16,16 @@
+ ///////////////////////////////////////////////////////////////////////////////
+ using namespace clang;
+ 
+-#ifdef LLVM_ON_UNIX
++// MinGW compiles for the Itanium C++ ABI, as on Unix, which needs these
++// definitions of the ODR-used static const members.
++#if defined(LLVM_ON_UNIX) || defined(__MINGW32__)
+ #ifndef MS_SUPPORT_VARIABLE_LANGOPTS
+ #define LANGOPT(Name, Bits, Default, Description) const unsigned LangOptionsBase::Name;
+ #define LANGOPT_BOOL(Name, Default, Description) const bool LangOptionsBase::Name;
+ #define ENUM_LANGOPT(Name, Type, Bits, Default, Description)
+ #include "clang/Basic/LangOptions.fixed.def"
+ #endif // MS_SUPPORT_VARIABLE_LANGOPTS
+-#endif // LLVM_ON_UNIX
++#endif // LLVM_ON_UNIX || __MINGW32__
+ 
+ LangOptions::LangOptions() 
+     : HLSLVersion(hlsl::LangStd::vLatest) {

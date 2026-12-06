@@ -1,0 +1,66 @@
+diff --git a/src/Reactor/BUILD.gn b/src/Reactor/BUILD.gn
+index 67dfeb0ec886da072ad8b0aae84685aebcc68e23..019704cd12c19e3da3ff45619fe05b854af350ef 100644
+--- a/src/Reactor/BUILD.gn
++++ b/src/Reactor/BUILD.gn
+@@ -65,6 +65,20 @@ if (supports_subzero) {
+       "ICE_THREAD_LOCAL_HACK=0",
+     ]
+ 
++    if (is_win && current_cpu == "arm") {
++      # Windows ARM32 is built by a GNU-mode clang (no _MSC_VER), which takes the
++      # non-MSVC side of llvm-subzero's Windows config: DataTypes.h requires the
++      # __STDC_* macros and includes <inttypes.h> only with HAVE_INTTYPES_H, and
++      # Process.inc and Signals.inc require HAVE_LIBPSAPI and HAVE_LIBSHELL32.
++      defines += [
++        "__STDC_LIMIT_MACROS",
++        "__STDC_CONSTANT_MACROS",
++        "HAVE_INTTYPES_H=1",
++        "HAVE_LIBPSAPI=1",
++        "HAVE_LIBSHELL32=1",
++      ]
++    }
++
+     if (current_cpu == "x64") {
+       defines += [
+         "SZTARGET=X8664",
+diff --git a/src/System/Timer.cpp b/src/System/Timer.cpp
+index 79e48cad85f4b5a9a7846af6806b7e1b8044d643..2ca2aa61deaa009f220f4207ba1e85b8bb82053d 100644
+--- a/src/System/Timer.cpp
++++ b/src/System/Timer.cpp
+@@ -61,6 +61,8 @@ int64_t Timer::ticks()
+ #if defined(_WIN32)
+ #	if defined(_M_ARM64)
+ 	return _ReadStatusReg(ARM64_PMCCNTR_EL0);
++#	elif defined(_M_ARM)
++	return counter();  // no user-mode cycle counter on Windows ARM32
+ #	else
+ 	return __rdtsc();
+ #	endif
+diff --git a/third_party/llvm-subzero/lib/Support/Windows/Signals.inc b/third_party/llvm-subzero/lib/Support/Windows/Signals.inc
+index 38cc566543f7c3cefaa297d9f493e78af9ee6de2..26516d05fcb46b16e48deafeefa529dd11e64b9e 100644
+--- a/third_party/llvm-subzero/lib/Support/Windows/Signals.inc
++++ b/third_party/llvm-subzero/lib/Support/Windows/Signals.inc
+@@ -528,6 +528,10 @@ void llvm::sys::PrintStackTrace(raw_ostream &OS) {
+   StackFrame.AddrPC.Offset = Context.Rip;
+   StackFrame.AddrStack.Offset = Context.Rsp;
+   StackFrame.AddrFrame.Offset = Context.Rbp;
++#elif defined(_M_ARM)
++  StackFrame.AddrPC.Offset = Context.Pc;
++  StackFrame.AddrStack.Offset = Context.Sp;
++  StackFrame.AddrFrame.Offset = Context.R11;
+ #else
+   StackFrame.AddrPC.Offset = Context.Eip;
+   StackFrame.AddrStack.Offset = Context.Esp;
+diff --git a/third_party/marl/src/scheduler.cpp b/third_party/marl/src/scheduler.cpp
+index 51bb27b44879a546c02a564c9fb1f54cb64a07db..a614c0d19ed846fe6c11c43a1421a85b7eeb2721 100644
+--- a/third_party/marl/src/scheduler.cpp
++++ b/third_party/marl/src/scheduler.cpp
+@@ -60,7 +60,7 @@ inline uint64_t threadID() {
+ #endif
+ 
+ inline void nop() {
+-#if defined(_WIN32)
++#if defined(_MSC_VER)
+   __nop();
+ #else
+   __asm__ __volatile__("nop");

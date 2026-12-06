@@ -1,0 +1,129 @@
+# One build stage of one flavor: continues out/<flavor> from the previous stage (stage > 1) for as long as the job time
+# limit allows, then hands it to the next stage or packages the finished build. Its output `result` (finished,
+# continue, failed) decides in build.yml whether the flavor's next stage runs at all.
+name: Build stage
+on:
+  workflow_call:
+    inputs:
+      stage:
+        type: number
+        required: true
+      flavor:
+        type: string
+        required: true
+      sdk_key:
+        type: string
+        required: true
+    outputs:
+      result:
+        value: ${{ jobs.build.outputs.result }}
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    # GitHub-hosted jobs stop at 6 hours; the build gets until 330 minutes after the job's start minus the hand-on
+    # margin below, so packing and uploading end well inside the limit.
+    timeout-minutes: 358
+    outputs:
+      result: ${{ steps.build.outputs.result }}
+    steps:
+      - name: Start time
+        id: start
+        run: |
+          echo "START=$(date +%s)" >> "$GITHUB_ENV"
+          echo "prev=$(( ${{ inputs.stage }} - 1 ))" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout CI scripts
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: winrt
+          fetch-depth: 1
+
+      # Nothing else: in this repository's completing CI run 46108428058 a stage used at most 6.6 of 15.7 GB of RAM and
+      # grew the 145 GB root file system by 46 GB (evidence/04-publish/ci/runs).
+      - name: Prepare /home/winrt
+        run: sudo mkdir -p /home/winrt && sudo chown "$(id -u):$(id -g)" /home/winrt
+
+      - name: Restore toolchain
+        uses: actions/cache/restore@v4
+        with:
+          key: ${{ inputs.sdk_key }}
+          path: /home/winrt/sdk
+          fail-on-cache-miss: true
+
+      - name: Builder image
+        run: docker build -t winrt-builder -f winrt/ci/Dockerfile winrt/ci
+
+      - name: Checkout source
+        run: |
+          winrt/ci/run checkout.sh "$GITHUB_SHA"
+          winrt/ci/run hooks.sh
+
+      # build.yml runs stage N > 1 only when stage N - 1 of the flavor ended with result=continue, i.e. uploaded it.
+      - name: Previous stage output
+        if: inputs.stage > 1
+        uses: actions/download-artifact@v4
+        with:
+          name: out-${{ inputs.flavor }}-${{ steps.start.outputs.prev }}
+          path: /home/winrt/xfer
+
+      - name: Unpack previous stage output
+        if: inputs.stage > 1
+        shell: bash   # -e -o pipefail: a truncated piece fails the step
+        run: |
+          sudo mkdir -p /home/winrt/gc/src/out
+          cat /home/winrt/xfer/out.tar.zst.* | sudo tar -I zstd -xf - -C /home/winrt/gc/src/out
+          sudo rm -rf /home/winrt/xfer
+
+      - name: Build
+        id: build
+        run: |
+          # Leave time to hand the output on: 25 min for packing and uploading (run 46108428058 packed a 4.5 GB stage
+          # output in 34 s and uploaded it in 60 s; evidence/04-publish/ci/runs).
+          left=$(( (START + 330*60 - $(date +%s)) / 60 - 25 ))
+          echo "building for at most $left min"
+          set +e
+          winrt/ci/run build.sh ${{ inputs.flavor }} "$left"
+          rc=$?
+          set -e
+          case $rc in
+            0) echo "result=finished" >> "$GITHUB_OUTPUT" ;;
+            3) echo "result=continue" >> "$GITHUB_OUTPUT" ;;
+            *) echo "result=failed" >> "$GITHUB_OUTPUT" ;;   # the flavor's chain ends here: nothing to hand on to
+          esac
+
+      # As in run 46108428058 (evidence/04-publish/ci/runs): lld's ThinLTO cache is not handed on (its final links then
+      # completed within the next stage), and the 4.5 GB archives went up and down as 4 GB pieces.
+      - name: Pack output for the next stage
+        if: steps.build.outputs.result == 'continue'
+        shell: bash   # -e -o pipefail: a failing tar or zstd fails the step
+        run: |
+          sudo rm -rf /home/winrt/gc/src/out/${{ inputs.flavor }}/thinlto-cache
+          mkdir -p /home/winrt/xfer
+          sudo tar -C /home/winrt/gc/src/out -cf - ${{ inputs.flavor }} | zstd -T0 | split -b 4G - /home/winrt/xfer/out.tar.zst.
+
+      - name: Upload output for the next stage
+        if: steps.build.outputs.result == 'continue'
+        uses: actions/upload-artifact@v4
+        with:
+          name: out-${{ inputs.flavor }}-${{ inputs.stage }}
+          path: /home/winrt/xfer
+          retention-days: 1       # read by the flavor's next stage, which starts as soon as this job ends
+          compression-level: 0    # already zstd-compressed
+
+      - name: Build failed
+        if: steps.build.outputs.result == 'failed'
+        run: exit 1
+
+      - name: Package
+        if: steps.build.outputs.result == 'finished'
+        run: winrt/ci/run package.py ${{ inputs.flavor }} /home/winrt/gc/src/out/${{ inputs.flavor }} /home/winrt/dist
+
+      - name: Upload package
+        if: steps.build.outputs.result == 'finished'
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ inputs.flavor }}
+          path: /home/winrt/dist/*
+          retention-days: 14      # a branch build's only output (a tag's are published by build.yml's release job)
+          compression-level: 0    # zip and installer are compressed already

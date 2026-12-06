@@ -1,0 +1,41 @@
+diff --git a/BUILD.gn b/BUILD.gn
+index ac133dbbf0a34d5f70a73ead15d9bc105661ec4f..783942ad5fee9fb5ca5dead676f55111ae4de988 100644
+--- a/BUILD.gn
++++ b/BUILD.gn
+@@ -138,6 +138,12 @@ source_set("flac") {
+   } else {
+     defines += [ "HAVE_INTTYPES_H" ]
+   }
++  if (is_win && current_cpu == "arm") {
++    # The 32-bit ARM build compiles with MinGW-mode clang (no _MSC_VER), so
++    # compat.h's MSVC-only <inttypes.h> include does not apply; mingw-w64 has
++    # <inttypes.h>, as the non-Windows builds do.
++    defines += [ "HAVE_INTTYPES_H" ]
++  }
+ 
+   if (use_fuzzing_engine) {
+     sources += [
+diff --git a/include/share/compat.h b/include/share/compat.h
+index d9ab51d41fc346a0dce3ad01356786858376be13..2fe08182637d227237e967089eee0d6a32e362ad 100644
+--- a/include/share/compat.h
++++ b/include/share/compat.h
+@@ -56,11 +56,19 @@
+ #define fseeko _fseeki64
+ #define ftello _ftelli64
+ #else /* MinGW */
++#include <stdio.h> /* declare fseeko/ftello (and the 64 forms) before the macros */
+ #if !defined(HAVE_FSEEKO)
++#if defined(_UCRT)
++/* the UCRT has _fseeki64/_ftelli64; fseeko64/ftello64 belong to mingw-w64's
++   own runtime */
++#define fseeko _fseeki64
++#define ftello _ftelli64
++#else
+ #define fseeko fseeko64
+ #define ftello ftello64
+ #endif
+ #endif
++#endif
+ #else
+ #define FLAC__off_t off_t
+ #endif
