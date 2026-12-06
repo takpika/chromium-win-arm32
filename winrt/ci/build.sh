@@ -19,6 +19,21 @@ export GYP_MSVS_HASH_e66617bc68=$H
 V=third_party/depot_tools/win_toolchain
 [ -d $V/vs_files ] || mkdir $V/vs_files
 mountpoint -q $V/vs_files || build/ciopfs -o use_ino $V/vs_files.ciopfs $V/vs_files
+# mingw-w64's headers (the toolchain's armv7-w64-mingw32/include, a link to generic-w64-mingw32/include), seen
+# case-insensitively the same way: sources include them with Windows SDK spellings (<Windows.h>, <VersionHelpers.h>,
+# <ObjIdl.h>, ...) while the files are lower-case, and the runner's file system is case-sensitive. ciopfs keeps names
+# lower-case in its backing directory, so the directory is moved there (renaming the few mixed-case names) once per
+# job: the toolchain comes fresh from the cache in every job.
+M=$W/sdk/llvm-mingw-winrt/generic-w64-mingw32
+if ! mountpoint -q $M/include; then
+  if [ ! -d $M/include.ciopfs ]; then
+    mv $M/include $M/include.ciopfs
+    (cd $M/include.ciopfs && find . -depth -mindepth 1 -name '*[A-Z]*' \
+      -execdir sh -c 'mv "$1" "$(printf %s "$1" | tr A-Z a-z)"' _ {} \;)
+    mkdir $M/include
+  fi
+  build/ciopfs -o use_ino $M/include.ciopfs $M/include
+fi
 
 case $FLAVOR in
   chrome|chromium) ;;
