@@ -16,7 +16,13 @@
 #define CRASHPAD_COMPAT_WIN_WINNT_H_
 
 // include_next <winnt.h>
+#if defined(__MINGW32__)
+// mingw-w64's headers have no um/ and ucrt/ directories: include_next reaches
+// its <winnt.h>.
+#include_next <winnt.h>
+#else
 #include <../um/winnt.h>
+#endif
 
 // https://msdn.microsoft.com/library/aa373184.aspx: "Note that this structure
 // definition was accidentally omitted from WinNT.h."

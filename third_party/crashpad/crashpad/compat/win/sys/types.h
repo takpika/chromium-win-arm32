@@ -16,7 +16,13 @@
 #define CRASHPAD_COMPAT_WIN_SYS_TYPES_H_
 
 // This is intended to be roughly equivalent to #include_next.
+#if defined(__MINGW32__)
+// mingw-w64's headers have no um/ and ucrt/ directories: include_next reaches
+// its <sys/types.h>.
+#include_next <sys/types.h>
+#else
 #include <../ucrt/sys/types.h>
+#endif
 
 #include <stdint.h>
 

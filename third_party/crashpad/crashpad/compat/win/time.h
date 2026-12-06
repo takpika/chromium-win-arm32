@@ -16,7 +16,13 @@
 #define CRASHPAD_COMPAT_WIN_TIME_H_
 
 // This is intended to be roughly equivalent to #include_next.
+#if defined(__MINGW32__)
+// mingw-w64's headers have no um/ and ucrt/ directories: include_next reaches
+// its <time.h>.
+#include_next <time.h>
+#else
 #include <../ucrt/time.h>
+#endif
 
 #ifdef __cplusplus
 extern "C" {

@@ -16,7 +16,13 @@
 #define CRASHPAD_COMPAT_WIN_WINTERNL_H_
 
 // include_next <winternl.h>
+#if defined(__MINGW32__)
+// mingw-w64's headers have no um/ and ucrt/ directories: include_next reaches
+// its <winternl.h>.
+#include_next <winternl.h>
+#else
 #include <../um/winternl.h>
+#endif
 
 // 10.0.16299.0 SDK
 
