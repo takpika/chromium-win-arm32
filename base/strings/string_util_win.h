@@ -35,7 +35,7 @@ inline int vsnprintf(char* buffer,
   int length =
       UNSAFE_TODO(vsnprintf_s(buffer, size, size - 1, format, arguments));
   if (length < 0) {
-    return _vscprintf(format, arguments);
+    return UNSAFE_TODO(_vscprintf(format, arguments));
   }
   return length;
 }
