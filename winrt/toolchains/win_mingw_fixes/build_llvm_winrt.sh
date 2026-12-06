@@ -65,9 +65,9 @@ CACHE=${CACHE:-/home/winrt/sdk/staging}
 BUILD=${BUILD:-/home/winrt/sdk/build/llvm-winrt-$PIN}
 case $(uname -m) in
   aarch64) A=aarch64 SHA=595e95bdffabfc62559fe26e30bdfbccf277cbaed4902793555015ee47306b94 SYSROOT_ARCH=arm64
-           CMAKE_SHA=42d9883b8958da285d53d5f69d40d9650c2d1bcf922d82b3ebdceb2b3a7d4521 ;;
+           CMAKE_SHA=42d9883b8958da285d53d5f69d40d9650c2d1bcf922d82b3ebdceb2b3a7d4521 SNAP=armv7-unknown-linux-gnueabihf ;;
   x86_64)  A=x86_64  SHA=919380403de87dca3c581c2053230cd298af5e891286628ba0613b7fed370926 SYSROOT_ARCH=amd64
-           CMAKE_SHA=1c8b05df0602365da91ee6a3336fe57525b137706c4ab5675498f662ae1dbcec ;;
+           CMAKE_SHA=1c8b05df0602365da91ee6a3336fe57525b137706c4ab5675498f662ae1dbcec SNAP=i386-unknown-linux-gnu ;;
   *) echo "unsupported build host $(uname -m)" >&2; exit 1 ;;
 esac
 SRC=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -165,12 +165,13 @@ printf '#include <windows.h>\nconst IID *i = &__uuidof(IUnknown);\n' > "$T/uu0.c
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/uu0.cc"
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
-# toolchain's (the build host's CPU), the V8 snapshot toolchain's (32-bit ARM Linux, winrt_arm_args.gni) and
-# the x64 Windows helper toolchain's (MSVC target, Chromium's own Windows naming). Chromium's own clang
+# toolchain's (the build host's CPU), the V8 snapshot toolchain's (v8/gni/snapshot_toolchain.gni: 32-bit ARM Linux,
+# clang_arm, on an arm64 host; 32-bit x86 Linux, clang_x86_v8_arm, on an x86-64 host: $SNAP above) and the x64
+# Windows helper toolchain's (MSVC target, Chromium's own Windows naming). Chromium's own clang
 # package (third_party/llvm-build: DEPS-pinned, fetched by the gclient hook of every checkout) carries these
 # target libraries; they are copied from there.
 R=$SRC/third_party/llvm-build/Release+Asserts/lib/clang/23/lib
-for f in $A-unknown-linux-gnu/libclang_rt.builtins.a armv7-unknown-linux-gnueabihf/libclang_rt.builtins.a \
+for f in $A-unknown-linux-gnu/libclang_rt.builtins.a $SNAP/libclang_rt.builtins.a \
          windows/clang_rt.builtins-x86_64.lib; do
   mkdir -p "$OUT/lib/clang/23/lib/$(dirname "$f")"
   cp "$R/$f" "$OUT/lib/clang/23/lib/$f"
