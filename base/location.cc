@@ -10,6 +10,7 @@
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/trace_event/trace_event.h"
+#include "build/build_config.h"
 
 #if defined(COMPILER_MSVC)
 #include <intrin.h>
@@ -19,7 +20,8 @@ namespace base {
 
 namespace {
 
-#if defined(__clang__) && defined(_MSC_VER)
+// (Windows: also the *-windows-gnu clang of the Windows on ARM32 build.)
+#if defined(__clang__) && BUILDFLAG(IS_WIN)
 constexpr std::string_view kThisFilePath = "base\\location.cc";
 #else
 constexpr std::string_view kThisFilePath = "base/location.cc";
