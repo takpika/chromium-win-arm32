@@ -43,6 +43,12 @@ enum class LockTracking {
 // YieldProcessor() wraps an architecture specific-instruction that informs the
 // processor the thread in a busy wait, which can reduce power consumption and
 // improve performance.
+// (MinGW-w64's winnt.h, used by the Windows on ARM32 build, defines
+// YieldProcessor() as a macro, where the Windows SDK declares a function on
+// ARM; this function replaces it.)
+#if defined(__MINGW32__) && defined(YieldProcessor)
+#undef YieldProcessor
+#endif
 static inline void YieldProcessor() {
 #if defined(ARCH_CPU_X86_64) || defined(ARCH_CPU_X86)
   __asm__ __volatile__("pause");
