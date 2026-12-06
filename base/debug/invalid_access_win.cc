@@ -26,15 +26,25 @@ static constexpr int kNopInstructionSize = 1;
 #elif defined(ARCH_CPU_ARM64)
 // On Arm systems, all instructions are 4 bytes, fixed size.
 static constexpr int kNopInstructionSize = 4;
+#elif defined(ARCH_CPU_ARMEL)
+// 32-bit Windows on ARM runs Thumb-2 code only, whose nop is 2 bytes.
+static constexpr int kNopInstructionSize = 2;
 #else
 #error "Unsupported architecture"
 #endif
 
 // Function that can be jumped midway into safely.
 __attribute__((naked)) int nop_sled() {
+#if defined(ARCH_CPU_ARMEL)
+  // 32-bit ARM has no ret instruction.
+  asm("nop\n"
+      "nop\n"
+      "bx lr\n");
+#else
   asm("nop\n"
       "nop\n"
       "ret\n");
+#endif
 }
 
 using FuncType = decltype(&nop_sled);
