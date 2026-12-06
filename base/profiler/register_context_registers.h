@@ -45,6 +45,8 @@ inline uintptr_t RegisterContextStackPointer(::CONTEXT* context) {
   return context->Rsp;
 #elif defined(ARCH_CPU_ARM64)
   return context->Sp;
+#elif defined(ARCH_CPU_ARMEL)  // 32-bit ARM (Windows RT, ARM32 on arm64)
+  return context->Sp;
 #elif defined(ARCH_CPU_X86)
   return context->Esp;
 #else
@@ -56,6 +58,8 @@ inline void SetRegisterContextStackPointer(::CONTEXT* context, uintptr_t val) {
 #if defined(ARCH_CPU_X86_64)
   context->Rsp = val;
 #elif defined(ARCH_CPU_ARM64)
+  context->Sp = val;
+#elif defined(ARCH_CPU_ARMEL)  // 32-bit ARM (Windows RT, ARM32 on arm64)
   context->Sp = val;
 #elif defined(ARCH_CPU_X86)
   context->Esp = val;
@@ -69,6 +73,8 @@ inline uintptr_t RegisterContextFramePointer(::CONTEXT* context) {
   return context->Rbp;
 #elif defined(ARCH_CPU_ARM64)
   return context->Fp;
+#elif defined(ARCH_CPU_ARMEL)  // 32-bit ARM (Windows RT, ARM32 on arm64)
+  return context->R11;
 #elif defined(ARCH_CPU_X86)
   return context->Ebp;
 #else
@@ -81,6 +87,8 @@ inline void SetRegisterContextFramePointer(::CONTEXT* context, uintptr_t val) {
   context->Rbp = val;
 #elif defined(ARCH_CPU_ARM64)
   context->Fp = val;
+#elif defined(ARCH_CPU_ARMEL)  // 32-bit ARM (Windows RT, ARM32 on arm64)
+  context->R11 = val;
 #elif defined(ARCH_CPU_X86)
   context->Ebp = val;
 #else
@@ -92,6 +100,8 @@ inline uintptr_t RegisterContextInstructionPointer(::CONTEXT* context) {
 #if defined(ARCH_CPU_X86_64)
   return context->Rip;
 #elif defined(ARCH_CPU_ARM64)
+  return context->Pc;
+#elif defined(ARCH_CPU_ARMEL)  // 32-bit ARM (Windows RT, ARM32 on arm64)
   return context->Pc;
 #elif defined(ARCH_CPU_X86)
   return context->Eip;
@@ -105,6 +115,8 @@ inline void SetRegisterContextInstructionPointer(::CONTEXT* context,
 #if defined(ARCH_CPU_X86_64)
   context->Rip = val;
 #elif defined(ARCH_CPU_ARM64)
+  context->Pc = val;
+#elif defined(ARCH_CPU_ARMEL)  // 32-bit ARM (Windows RT, ARM32 on arm64)
   context->Pc = val;
 #elif defined(ARCH_CPU_X86)
   context->Eip = val;
