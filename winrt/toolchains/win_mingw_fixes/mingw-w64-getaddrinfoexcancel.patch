@@ -1,0 +1,21 @@
+mingw-w64 headers: ws2tcpip.h declares GetAddrInfoExCancel, as the Windows SDK's does.
+
+The Windows SDK's ws2tcpip.h declares GetAddrInfoExCancel (ws2_32.dll, Windows 8 and later) next to GetAddrInfoExW,
+in the same _WIN32_WINNT >= 0x0600 block; mingw-w64's declares GetAddrInfoExW and GetAddrInfoExA but not it, also on
+mingw-w64's master. The declaration is added right after GetAddrInfoExW's, in mingw-w64's spelling (int, WSAAPI,
+WINSOCK_API_LINKAGE; SAL annotations omitted as everywhere in this header).
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/ws2tcpip.h b/mingw-w64-headers/include/ws2tcpip.h
+index 75ff1fc..9376d68 100644
+--- a/mingw-w64-headers/include/ws2tcpip.h
++++ b/mingw-w64-headers/include/ws2tcpip.h
+@@ -333,6 +333,7 @@ WINSOCK_API_LINKAGE int WSAAPI GetAddrInfoExW(PCWSTR pName,PCWSTR pServiceName,D
+ 					      PTIMEVAL timeout,LPOVERLAPPED lpOverlapped,
+ 					      LPLOOKUPSERVICE_COMPLETION_ROUTINE lpCompletionRoutine,
+ 					      LPHANDLE lpNameHandle);
++WINSOCK_API_LINKAGE int WSAAPI GetAddrInfoExCancel(LPHANDLE lpHandle);
+ 
+ WINSOCK_API_LINKAGE int WSAAPI SetAddrInfoExA(PCSTR pName, PCSTR pServiceName, SOCKET_ADDRESS *pAddresses,
+ 					      DWORD dwAddressCount,LPBLOB lpBlob,DWORD dwFlags,DWORD dwNameSpace,

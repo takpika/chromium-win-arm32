@@ -50,6 +50,8 @@
 #    the XAML DirectX interop interfaces (dawn's SwapChainD3D*.cpp hand swap chains to a SwapChainPanel with them).
 #  - mingw-w64-sal-annotations.patch on the installed mingw-w64 headers: sal.h defines _Ret_opt_ and the SAL 1
 #    _Deref_* annotations the Windows SDK's has (ATL uses them).
+#  - mingw-w64-getaddrinfoexcancel.patch on the installed mingw-w64 headers: ws2tcpip.h declares
+#    GetAddrInfoExCancel (ws2_32, Windows 8+), as the Windows SDK's does (webrtc's async_dns_resolver.cc).
 #  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
 #    an interface whose GUID is given by __declspec(uuid) or MIDL_INTERFACE is that GUID (guiddef.h's
 #    __mingw_uuidof primary is defined; rpcndr.h's MIDL_INTERFACE carries the uuid, as in the Windows SDK).
@@ -168,6 +170,10 @@ printf '#include <windows.h>\nstruct __declspec(uuid("8BA5FB08-5195-40e2-AC58-0D
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fsyntax-only "$T/uu.cc"
 printf '#include <windows.h>\nconst IID *i = &__uuidof(IUnknown);\n' > "$T/uu0.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/uu0.cc"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-getaddrinfoexcancel.patch"
+printf '#include <winsock2.h>\n#include <ws2tcpip.h>\nint (WSAAPI *f)(LPHANDLE) = GetAddrInfoExCancel;\n' > "$T/gaic.c"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/gaic.c"
 # winternl.h: the SDK's, prefixed with an empty __kernel_entry (an annotation of the SDK's headers that mingw-w64
 # does not define). Chromium's own definitions of the NT types the SDK leaves out (sandbox/win/src/nt_internals.h's
 # FILE_RENAME_INFORMATION, ...) then compile next to it.
