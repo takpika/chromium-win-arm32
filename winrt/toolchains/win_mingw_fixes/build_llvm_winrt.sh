@@ -56,6 +56,8 @@
 #  - winternl.h: the Windows SDK's (the toolchain package's 10.0.26100 um/winternl.h, sha256-checked) instead of
 #    mingw-w64's, which declares far more of the NT API; Chromium (sandbox nt_internals.h, base) defines that part
 #    itself, written against the SDK's header, and collides with mingw-w64's (below).
+#  - shlobj_core.h, which mingw-w64 does not have: the Windows SDK split most of shlobj.h into it, mingw-w64's
+#    shlobj.h still holds everything; it includes mingw-w64's shlobj.h (below).
 #  - lib/clang/23/lib/windows/atls.lib: Microsoft's 32-bit ARM ATL runtime (the toolchain package's atls.lib)
 #    bridged to this port's Itanium C++ ABI (below).
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
@@ -175,6 +177,10 @@ echo "a43424486349c38f697c009512dfe4eb8fca733d7665afab42f50752170b9785  $WINTERN
   > "$OUT/generic-w64-mingw32/include/winternl.h"
 printf '#include <windows.h>\n#include <winternl.h>\ntypedef struct _FILE_RENAME_INFORMATION { BOOLEAN ReplaceIfExists; HANDLE RootDirectory; ULONG FileNameLength; WCHAR FileName[1]; } FILE_RENAME_INFORMATION;\nNTSTATUS s = 0; PEB *p; UNICODE_STRING u;\n' > "$T/wtl.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/wtl.c"
+# shlobj_core.h: mingw-w64's complete shlobj.h (the SDK's shlobj.h includes shlobj_core.h; mingw-w64 has one header).
+printf '/* shlobj_core.h (build_llvm_winrt.sh): mingw-w64 has no shlobj_core.h; its shlobj.h holds what the Windows\n   SDK splits into shlobj_core.h. */\n#include <shlobj.h>\n' > "$OUT/generic-w64-mingw32/include/shlobj_core.h"
+printf '#include <windows.h>\n#include <shlobj_core.h>\nHRESULT (STDAPICALLTYPE *f)(REFKNOWNFOLDERID, DWORD, HANDLE, PWSTR *) = SHGetKnownFolderPath;\nCMINVOKECOMMANDINFO c;\n' > "$T/shc.c"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/shc.c"
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
 # toolchain's (the build host's CPU), the V8 snapshot toolchain's (v8/gni/snapshot_toolchain.gni: 32-bit ARM Linux,
