@@ -425,6 +425,13 @@ void StackTrace::InitTrace(const CONTEXT* context_record) {
   stack_frame.AddrPC.Offset = context_record->Eip;
   stack_frame.AddrFrame.Offset = context_record->Ebp;
   stack_frame.AddrStack.Offset = context_record->Esp;
+#elif defined(ARCH_CPU_ARMEL)
+  // 32-bit ARM runs Thumb-2 code: dbghelp's machine type for it is ARMNT; R11
+  // is the frame pointer.
+  DWORD machine_type = IMAGE_FILE_MACHINE_ARMNT;
+  stack_frame.AddrPC.Offset = context_record->Pc;
+  stack_frame.AddrFrame.Offset = context_record->R11;
+  stack_frame.AddrStack.Offset = context_record->Sp;
 #else
 #error Unsupported Windows Arch
 #endif
