@@ -24,7 +24,10 @@
 
 #if BUILDFLAG(IS_WIN)
 #include <basetsd.h>
+// (mingw-w64's CRT headers define ssize_t themselves, with _SSIZE_T_DEFINED.)
+#if !defined(_SSIZE_T_DEFINED)
 typedef SSIZE_T ssize_t;
+#endif
 #endif  // BUILDFLAG(IS_WIN)
 
 namespace crashpad {
