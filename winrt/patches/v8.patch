@@ -215,3 +215,20 @@ index ccf0444b90c98628faa917fabce99dd5ab10bbc8..2ef9100f8b81538244944965aefc4937
 -#endif  // !defined(__APPLE__)
 +#endif  // !defined(__APPLE__) && !defined(_WIN32)
      );
+diff --git a/src/libsampler/sampler.cc b/src/libsampler/sampler.cc
+index 16cd153d58d4622d0c514c0cc8b4dac7b528886e..27351be62cf3e82f91f763e356e11d689f882cce 100644
+--- a/src/libsampler/sampler.cc
++++ b/src/libsampler/sampler.cc
+@@ -633,6 +633,12 @@ void Sampler::DoSample() {
+     state.pc = reinterpret_cast<void*>(context.Pc);
+     state.sp = reinterpret_cast<void*>(context.Sp);
+     state.fp = reinterpret_cast<void*>(context.Fp);
++#elif V8_HOST_ARCH_ARM
++    // The registers the Linux ARM case above reads: pc, sp, fp (R11) and lr.
++    state.pc = reinterpret_cast<void*>(context.Pc);
++    state.sp = reinterpret_cast<void*>(context.Sp);
++    state.fp = reinterpret_cast<void*>(context.R11);
++    state.lr = reinterpret_cast<void*>(context.Lr);
+ #else
+     state.pc = reinterpret_cast<void*>(context.Eip);
+     state.sp = reinterpret_cast<void*>(context.Esp);
