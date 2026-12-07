@@ -1,0 +1,59 @@
+mingw-w64 headers: evntprov.h declares the provider-trait information classes and the EVENT_DATA_DESCRIPTOR Type.
+
+The Windows SDK's evntprov.h has, and mingw-w64's lacks:
+- the EVENT_INFO_CLASS values after EventProviderBinaryTrackInfo: EventProviderSetReserved1,
+  EventProviderSetTraits, EventProviderUseDescriptorType and EventProviderSetReserved2 (EventSetInformation's
+  information classes; MaxEventInfo follows them, as in the SDK);
+- the EVENT_DATA_DESCRIPTOR_TYPE_* values 0-4 for an event data descriptor's type;
+- that type as a field: EVENT_DATA_DESCRIPTOR's ULONG Reserved is a union of Reserved and a struct of
+  UCHAR Type, UCHAR Reserved1 and USHORT Reserved2 (the structure keeps its 16-byte layout).
+base's trace_logging_minimal_win.cc registers its provider traits with EventProviderSetTraits and marks its
+metadata descriptors with EVENT_DATA_DESCRIPTOR_TYPE_* in Reserved; V8's etw-jit-metadata-win.cc sets Type.
+They are added with the SDK's names and values; the rest of the header is unchanged.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/evntprov.h b/mingw-w64-headers/include/evntprov.h
+index a5783be..57f2c68 100644
+--- a/mingw-w64-headers/include/evntprov.h
++++ b/mingw-w64-headers/include/evntprov.h
+@@ -57,6 +57,12 @@
+ #define EVENT_FILTER_TYPE_SYSTEM_FLAGS (0x80000001)
+ #define EVENT_FILTER_TYPE_TRACEHANDLE (0x80000002)
+ 
++#define EVENT_DATA_DESCRIPTOR_TYPE_NONE (0)
++#define EVENT_DATA_DESCRIPTOR_TYPE_EVENT_METADATA (1)
++#define EVENT_DATA_DESCRIPTOR_TYPE_PROVIDER_METADATA (2)
++#define EVENT_DATA_DESCRIPTOR_TYPE_TIMESTAMP_OVERRIDE (3)
++#define EVENT_DATA_DESCRIPTOR_TYPE_RESERVED1 (4)
++
+ #define MAX_EVENT_DATA_DESCRIPTORS (128)
+ #define MAX_EVENT_FILTER_DATA_SIZE (1024)
+ 
+@@ -71,7 +77,14 @@ extern "C" {
+   typedef struct _EVENT_DATA_DESCRIPTOR {
+     ULONGLONG Ptr;
+     ULONG Size;
+-    ULONG Reserved;
++    __C89_NAMELESS union {
++      ULONG Reserved;
++      __C89_NAMELESS struct {
++        UCHAR Type;
++        UCHAR Reserved1;
++        USHORT Reserved2;
++      } DUMMYSTRUCTNAME;
++    } DUMMYUNIONNAME;
+   } EVENT_DATA_DESCRIPTOR,*PEVENT_DATA_DESCRIPTOR;
+ 
+ #ifndef EVENT_DESCRIPTOR_DEF
+@@ -111,6 +124,10 @@ extern "C" {
+ #if !defined (_ETW_KM_) && !defined (__WIDL__)  /* for wdm.h & widl */
+   typedef enum _EVENT_INFO_CLASS {
+     EventProviderBinaryTrackInfo,
++    EventProviderSetReserved1,
++    EventProviderSetTraits,
++    EventProviderUseDescriptorType,
++    EventProviderSetReserved2,
+     MaxEventInfo
+   } EVENT_INFO_CLASS;
+ 
