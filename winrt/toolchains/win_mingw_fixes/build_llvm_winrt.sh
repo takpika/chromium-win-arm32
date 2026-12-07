@@ -53,6 +53,9 @@
 #  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
 #    an interface whose GUID is given by __declspec(uuid) or MIDL_INTERFACE is that GUID (guiddef.h's
 #    __mingw_uuidof primary is defined; rpcndr.h's MIDL_INTERFACE carries the uuid, as in the Windows SDK).
+#  - winternl.h: the Windows SDK's (the toolchain package's 10.0.26100 um/winternl.h, sha256-checked) instead of
+#    mingw-w64's, which declares far more of the NT API; Chromium (sandbox nt_internals.h, base) defines that part
+#    itself, written against the SDK's header, and collides with mingw-w64's (below).
 #  - lib/clang/23/lib/windows/atls.lib: Microsoft's 32-bit ARM ATL runtime (the toolchain package's atls.lib)
 #    bridged to this port's Itanium C++ ABI (below).
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
@@ -163,6 +166,15 @@ printf '#include <windows.h>\nstruct __declspec(uuid("8BA5FB08-5195-40e2-AC58-0D
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fsyntax-only "$T/uu.cc"
 printf '#include <windows.h>\nconst IID *i = &__uuidof(IUnknown);\n' > "$T/uu0.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/uu0.cc"
+# winternl.h: the SDK's, prefixed with an empty __kernel_entry (an annotation of the SDK's headers that mingw-w64
+# does not define). Chromium's own definitions of the NT types the SDK leaves out (sandbox/win/src/nt_internals.h's
+# FILE_RENAME_INFORMATION, ...) then compile next to it.
+WINTERNL=$(find "$SRC/third_party/depot_tools/win_toolchain" -ipath '*/include/10.0.26100.0/um/winternl.h' | sort | head -n 1)
+echo "a43424486349c38f697c009512dfe4eb8fca733d7665afab42f50752170b9785  $WINTERNL" | sha256sum -c -
+{ printf '#ifndef __kernel_entry\n#define __kernel_entry\n#endif\n'; cat "$WINTERNL"; } \
+  > "$OUT/generic-w64-mingw32/include/winternl.h"
+printf '#include <windows.h>\n#include <winternl.h>\ntypedef struct _FILE_RENAME_INFORMATION { BOOLEAN ReplaceIfExists; HANDLE RootDirectory; ULONG FileNameLength; WCHAR FileName[1]; } FILE_RENAME_INFORMATION;\nNTSTATUS s = STATUS_SUCCESS; PEB *p; UNICODE_STRING u;\n' > "$T/wtl.c"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/wtl.c"
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
 # toolchain's (the build host's CPU), the V8 snapshot toolchain's (v8/gni/snapshot_toolchain.gni: 32-bit ARM Linux,
