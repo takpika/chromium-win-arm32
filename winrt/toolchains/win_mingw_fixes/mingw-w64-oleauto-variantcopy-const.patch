@@ -1,0 +1,24 @@
+mingw-w64 headers: oleauto.h declares VariantCopy's and VariantCopyInd's source parameter const, as the Windows SDK's does.
+
+The Windows SDK's oleauto.h declares `VariantCopy(VARIANTARG *pvargDest, const VARIANTARG *pvargSrc)` and
+`VariantCopyInd(VARIANT *pvarDest, const VARIANTARG *pvargSrc)` (the source is only read); mingw-w64's declares the
+source parameter non-const, so C++ code written against the SDK that passes a const VARIANT* does not compile. The two
+parameters become const VARIANTARG *; the functions (oleaut32, extern "C") are the same.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/oleauto.h b/mingw-w64-headers/include/oleauto.h
+index 62aa454..cc51967 100644
+--- a/mingw-w64-headers/include/oleauto.h
++++ b/mingw-w64-headers/include/oleauto.h
+@@ -83,8 +83,8 @@ WINOLEAUTAPI_(SAFEARRAY *) SafeArrayCreateVector(VARTYPE vt,LONG lLbound,ULONG c
+ WINOLEAUTAPI_(SAFEARRAY *) SafeArrayCreateVectorEx(VARTYPE vt,LONG lLbound,ULONG cElements,PVOID pvExtra);
+ WINOLEAUTAPI_(void) VariantInit(VARIANTARG *pvarg);
+ WINOLEAUTAPI VariantClear(VARIANTARG *pvarg);
+-WINOLEAUTAPI VariantCopy(VARIANTARG *pvargDest,VARIANTARG *pvargSrc);
+-WINOLEAUTAPI VariantCopyInd(VARIANT *pvarDest,VARIANTARG *pvargSrc);
++WINOLEAUTAPI VariantCopy(VARIANTARG *pvargDest,const VARIANTARG *pvargSrc);
++WINOLEAUTAPI VariantCopyInd(VARIANT *pvarDest,const VARIANTARG *pvargSrc);
+ WINOLEAUTAPI VariantChangeType(VARIANTARG *pvargDest,VARIANTARG *pvarSrc,USHORT wFlags,VARTYPE vt);
+ WINOLEAUTAPI VariantChangeTypeEx(VARIANTARG *pvargDest,VARIANTARG *pvarSrc,LCID lcid,USHORT wFlags,VARTYPE vt);
+ 
