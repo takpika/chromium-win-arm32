@@ -1,3 +1,17 @@
+diff --git a/modules/desktop_capture/win/desktop_capture_utils.cc b/modules/desktop_capture/win/desktop_capture_utils.cc
+index 710bd22f14ea332f3cae35599697eec1a770c43f..0f7702a05235fbd8bee2888ae93c533be88f5941 100644
+--- a/modules/desktop_capture/win/desktop_capture_utils.cc
++++ b/modules/desktop_capture/win/desktop_capture_utils.cc
+@@ -23,7 +23,8 @@ std::string ComErrorToString(const _com_error& error) {
+   webrtc::StringBuilder string_builder;
+   // Use _bstr_t to simplify the wchar to char conversion for ErrorMessage().
+   _bstr_t error_message(error.ErrorMessage());
+-  string_builder.AppendFormat("HRESULT: 0x%08X, Message: %s", error.Error(),
++  string_builder.AppendFormat("HRESULT: 0x%08X, Message: %s",
++                              static_cast<unsigned>(error.Error()),
+                               static_cast<const char*>(error_message));
+   return string_builder.str();
+ }
 diff --git a/rtc_base/checks.cc b/rtc_base/checks.cc
 index d1e00947d9ce68b0c70004ce61043a148f539fd9..7023ccf9ba079703aa583165f5b10fb555ca98f3 100644
 --- a/rtc_base/checks.cc
