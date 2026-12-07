@@ -155,6 +155,22 @@ index 813241ecbb059089f9d459f47f20a6cde4059d72..d204cbbc03bbd87e57d1c953581a7abd
    // TSCTicksPerSecond is not supported on Windows on Arm systems because the
    // cycle-counting methods use the actual CPU cycle count, and not a consistent
    // incrementing counter.
+diff --git a/src/base/win32-headers.h b/src/base/win32-headers.h
+index 08eb44dc581472ce3ff8daf4114e3251c652d0e9..6347bce699bdedd4070a6954114ab5ac5d3a229d 100644
+--- a/src/base/win32-headers.h
++++ b/src/base/win32-headers.h
+@@ -55,7 +55,11 @@ typedef void* LPVOID;
+ typedef void* PVOID;
+ typedef void* HANDLE;
+ 
++// (Defined only once whichever comes first: mingw-w64's <windows.h> defines it
++// empty on ARM, where __stdcall has no effect.)
++#ifndef WINAPI
+ #define WINAPI __stdcall
++#endif
+ 
+ #if defined(_WIN64)
+ typedef unsigned __int64 ULONG_PTR, *PULONG_PTR;
 diff --git a/src/codegen/arm/constants-arm.h b/src/codegen/arm/constants-arm.h
 index 64446a021699fff16bac8e4f96d461da93eeec52..ff6fc4bea3225456963087d5e97740faad0f448a 100644
 --- a/src/codegen/arm/constants-arm.h
