@@ -1,0 +1,19 @@
+diff --git a/src/opts/SkRasterPipeline_opts.h b/src/opts/SkRasterPipeline_opts.h
+index 4ce92e79e40e11ac7888833be98d1ec74d947812..451cf59f720842538e833eedfe6f561c55d0f430 100644
+--- a/src/opts/SkRasterPipeline_opts.h
++++ b/src/opts/SkRasterPipeline_opts.h
+@@ -1523,7 +1523,13 @@ static constexpr size_t N = sizeof(F) / sizeof(float);
+ #if defined(SK_CPU_ARM32) && defined(SKRP_CPU_NEON)
+     // This lets us pass vectors more efficiently on 32-bit ARM.
+     // We can still only pass 16 floats, so best as 4x {r,g,b,a}.
+-    #define ABI __attribute__((pcs("aapcs-vfp")))
++    #if defined(__ARM_PCS_VFP)
++        // The default ABI already is AAPCS-VFP (clang for Windows on ARM
++        // rejects the attribute).
++        #define ABI
++    #else
++        #define ABI __attribute__((pcs("aapcs-vfp")))
++    #endif
+     #define SKRP_NARROW_STAGES 1
+ #elif defined(_MSC_VER)
+     // Even if not vectorized, this lets us pass {r,g,b,a} as registers,
