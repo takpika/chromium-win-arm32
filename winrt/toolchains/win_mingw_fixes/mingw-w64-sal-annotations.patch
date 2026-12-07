@@ -1,19 +1,28 @@
-mingw-w64 headers: sal.h defines _Ret_opt_ and the SAL 1 _Deref_* annotations it lacks.
+mingw-w64 headers: sal.h defines _Ret_, _Ret_opt_ and the SAL 1 _Deref_* annotations it lacks.
 
-The Windows SDK's sal.h defines _Ret_opt_ and the SAL 1 dereference annotations _Deref_pre_z_,
-_Deref_pre_valid_, _Deref_pre_opt_valid_, _Deref_pre_maybenull_, _Deref_post_valid_, _Deref_post_opt_valid_,
-_Deref_post_maybenull_, _Deref_post_opt_z_, _Deref_inout_z_, _Deref_opt_out_z_ and _Deref_prepost_opt_z_; they
-carry information for code analysis only and are empty otherwise. mingw-w64's sal.h has the neighbouring
-annotations (_Ret_opt_bytecap_, _Deref_out_, ...) but not these, so headers that use them (ATL's) do not compile.
-They are added, empty like the rest of the file, next to their neighbours.
+The Windows SDK's sal.h defines the SAL 1 return annotations _Ret_ and _Ret_opt_ and the SAL 1 dereference
+annotations _Deref_pre_z_, _Deref_pre_valid_, _Deref_pre_opt_valid_, _Deref_pre_maybenull_, _Deref_post_valid_,
+_Deref_post_opt_valid_, _Deref_post_maybenull_, _Deref_post_opt_z_, _Deref_inout_z_, _Deref_opt_out_z_ and
+_Deref_prepost_opt_z_; they carry information for code analysis only and are empty otherwise. mingw-w64's sal.h
+has the neighbouring annotations (_Ret_bytecap_, _Ret_opt_bytecap_, _Deref_out_, ...) but not these, so headers
+that use them (ATL's; the SDK's TraceLoggingProvider.h, _Ret_) do not compile. They are added, empty like the
+rest of the file, next to their neighbours.
 
 Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
 
 diff --git a/mingw-w64-headers/include/sal.h b/mingw-w64-headers/include/sal.h
-index 4471d3a..7a464de 100644
+index 4471d3a..cbbce15 100644
 --- a/mingw-w64-headers/include/sal.h
 +++ b/mingw-w64-headers/include/sal.h
-@@ -294,6 +294,7 @@
+@@ -282,6 +282,7 @@
+ #define _Deref_ret_range_(l,u)
+ #define _Unchanged_(e)
+ 
++#define _Ret_
+ #define _Ret_bytecap_(s)
+ #define _Ret_bytecap_c_(s)
+ #define _Ret_bytecap_x_(s)
+@@ -294,6 +295,7 @@
  #define _Ret_count_(s)
  #define _Ret_count_c_(s)
  #define _Ret_count_x_(s)
@@ -21,7 +30,7 @@ index 4471d3a..7a464de 100644
  #define _Ret_opt_bytecap_(s)
  #define _Ret_opt_bytecap_c_(s)
  #define _Ret_opt_bytecap_x_(s)
-@@ -334,6 +335,17 @@
+@@ -334,6 +336,17 @@
  #define _Deref_out_opt_
  #define _Deref_opt_out_
  #define _Deref_opt_out_opt_

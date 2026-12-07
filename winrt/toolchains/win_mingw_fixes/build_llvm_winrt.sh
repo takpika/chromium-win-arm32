@@ -48,8 +48,8 @@
 #    SwapChainPanel class and its interfaces, and the Windows.UI.Core types they use (dawn's Surface.cpp).
 #  - mingw-w64-xaml-media-dxinterop.patch on the installed mingw-w64 headers: windows.ui.xaml.media.dxinterop.h,
 #    the XAML DirectX interop interfaces (dawn's SwapChainD3D*.cpp hand swap chains to a SwapChainPanel with them).
-#  - mingw-w64-sal-annotations.patch on the installed mingw-w64 headers: sal.h defines _Ret_opt_ and the SAL 1
-#    _Deref_* annotations the Windows SDK's has (ATL uses them).
+#  - mingw-w64-sal-annotations.patch on the installed mingw-w64 headers: sal.h defines _Ret_, _Ret_opt_ and the
+#    SAL 1 _Deref_* annotations the Windows SDK's has (ATL and the SDK's TraceLoggingProvider.h use them).
 #  - mingw-w64-getaddrinfoexcancel.patch on the installed mingw-w64 headers: ws2tcpip.h declares
 #    GetAddrInfoExCancel (ws2_32, Windows 8+), as the Windows SDK's does (webrtc's async_dns_resolver.cc).
 #  - mingw-w64-oleauto-variantcopy-const.patch on the installed mingw-w64 headers: VariantCopy's and
@@ -67,6 +67,8 @@
 #  - winternl.h: the Windows SDK's (the toolchain package's 10.0.26100 um/winternl.h, sha256-checked) instead of
 #    mingw-w64's, which declares far more of the NT API; Chromium (sandbox nt_internals.h, base) defines that part
 #    itself, written against the SDK's header, and collides with mingw-w64's (below).
+#  - TraceLoggingProvider.h, which mingw-w64 does not have: the Windows SDK's (the toolchain package's 10.0.26100
+#    shared/traceloggingprovider.h, sha256-checked), under the name V8's etw-provider-win.h includes (below).
 #  - shlobj_core.h, which mingw-w64 does not have: the Windows SDK split most of shlobj.h into it, mingw-w64's
 #    shlobj.h still holds everything; it includes mingw-w64's shlobj.h (below).
 #  - lib/clang/23/lib/windows/atls.lib: Microsoft's 32-bit ARM ATL runtime (the toolchain package's atls.lib)
@@ -168,8 +170,8 @@ printf '#define COBJMACROS\n#include <windows.h>\n#include <windows.ui.xaml.medi
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/dxi.c"
 patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
   < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-sal-annotations.patch"
-# Each of the twelve annotations is defined (and empty) after <sal.h>.
-printf '#include <sal.h>\n_Ret_opt_ void *f(_Deref_pre_z_ _Deref_pre_valid_ _Deref_pre_opt_valid_ _Deref_pre_maybenull_ char **a,\n  _Deref_post_valid_ _Deref_post_opt_valid_ _Deref_post_maybenull_ _Deref_post_opt_z_ char **b,\n  _Deref_inout_z_ _Deref_opt_out_z_ _Deref_prepost_opt_z_ char **c);\n' > "$T/sal.c"
+# Each of the thirteen annotations is defined (and empty) after <sal.h>.
+printf '#include <sal.h>\n_Ret_ void *g(void);\n_Ret_opt_ void *f(_Deref_pre_z_ _Deref_pre_valid_ _Deref_pre_opt_valid_ _Deref_pre_maybenull_ char **a,\n  _Deref_post_valid_ _Deref_post_opt_valid_ _Deref_post_maybenull_ _Deref_post_opt_z_ char **b,\n  _Deref_inout_z_ _Deref_opt_out_z_ _Deref_prepost_opt_z_ char **c);\n' > "$T/sal.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/sal.c"
 patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
   < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-uuidof-declspec.patch"
@@ -210,6 +212,13 @@ echo "a43424486349c38f697c009512dfe4eb8fca733d7665afab42f50752170b9785  $WINTERN
   > "$OUT/generic-w64-mingw32/include/winternl.h"
 printf '#include <windows.h>\n#include <winternl.h>\ntypedef struct _FILE_RENAME_INFORMATION { BOOLEAN ReplaceIfExists; HANDLE RootDirectory; ULONG FileNameLength; WCHAR FileName[1]; } FILE_RENAME_INFORMATION;\nNTSTATUS s = 0; PEB *p; UNICODE_STRING u;\n' > "$T/wtl.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/wtl.c"
+# TraceLoggingProvider.h: the SDK's. A provider is defined, registered and writes an event with Microsoft extensions
+# (Chromium's Windows compiles have them).
+TLG=$(find "$SRC/third_party/depot_tools/win_toolchain" -ipath '*/include/10.0.26100.0/shared/traceloggingprovider.h' | sort | head -n 1)
+echo "c4f717fe5180302bf85c846db5e493deb67d9a0bda9288002cf86731d174cb3f  $TLG" | sha256sum -c -
+cp "$TLG" "$OUT/generic-w64-mingw32/include/TraceLoggingProvider.h"
+printf '#include <windows.h>\n#include <TraceLoggingProvider.h>\nTRACELOGGING_DEFINE_PROVIDER(p, "p", (0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xa, 0xb));\nvoid f() { TraceLoggingRegister(p); TraceLoggingWrite(p, "e", TraceLoggingInt32(1, "v")); TraceLoggingUnregister(p); }\n' > "$T/tlg.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fsyntax-only "$T/tlg.cc"
 # shlobj_core.h: mingw-w64's complete shlobj.h (the SDK's shlobj.h includes shlobj_core.h; mingw-w64 has one header).
 printf '/* shlobj_core.h (build_llvm_winrt.sh): mingw-w64 has no shlobj_core.h; its shlobj.h holds what the Windows\n   SDK splits into shlobj_core.h. */\n#include <shlobj.h>\n' > "$OUT/generic-w64-mingw32/include/shlobj_core.h"
 printf '#include <windows.h>\n#include <shlobj_core.h>\nHRESULT (STDAPICALLTYPE *f)(REFKNOWNFOLDERID, DWORD, HANDLE, PWSTR *) = SHGetKnownFolderPath;\nCMINVOKECOMMANDINFO c;\n' > "$T/shc.c"
