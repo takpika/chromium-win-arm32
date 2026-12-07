@@ -173,7 +173,7 @@ WINTERNL=$(find "$SRC/third_party/depot_tools/win_toolchain" -ipath '*/include/1
 echo "a43424486349c38f697c009512dfe4eb8fca733d7665afab42f50752170b9785  $WINTERNL" | sha256sum -c -
 { printf '#ifndef __kernel_entry\n#define __kernel_entry\n#endif\n'; cat "$WINTERNL"; } \
   > "$OUT/generic-w64-mingw32/include/winternl.h"
-printf '#include <windows.h>\n#include <winternl.h>\ntypedef struct _FILE_RENAME_INFORMATION { BOOLEAN ReplaceIfExists; HANDLE RootDirectory; ULONG FileNameLength; WCHAR FileName[1]; } FILE_RENAME_INFORMATION;\nNTSTATUS s = STATUS_SUCCESS; PEB *p; UNICODE_STRING u;\n' > "$T/wtl.c"
+printf '#include <windows.h>\n#include <winternl.h>\ntypedef struct _FILE_RENAME_INFORMATION { BOOLEAN ReplaceIfExists; HANDLE RootDirectory; ULONG FileNameLength; WCHAR FileName[1]; } FILE_RENAME_INFORMATION;\nNTSTATUS s = 0; PEB *p; UNICODE_STRING u;\n' > "$T/wtl.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/wtl.c"
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
