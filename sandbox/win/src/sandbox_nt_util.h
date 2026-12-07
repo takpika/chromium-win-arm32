@@ -65,7 +65,8 @@ void __cdecl operator delete(void* memory,
 
 namespace sandbox {
 
-#if defined(_M_X64) || defined(_M_ARM64)
+// (32-bit ARM has both intrinsics too: clang expands them inline.)
+#if defined(_M_X64) || defined(_M_ARM64) || defined(_M_ARM)
 #pragma intrinsic(_InterlockedCompareExchange)
 #pragma intrinsic(_InterlockedCompareExchangePointer)
 
