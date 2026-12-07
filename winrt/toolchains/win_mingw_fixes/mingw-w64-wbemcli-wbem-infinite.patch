@@ -1,0 +1,24 @@
+mingw-w64 headers: wbemcli.h's WBEM_INFINITE is -1, the int value the Windows SDK's 0xffffffff has under the MSVC ABI.
+
+The Windows SDK's wbemcli.h spells `WBEM_INFINITE = 0xffffffff` in enum tag_WBEM_TIMEOUT_TYPE. Under the MSVC ABI an
+enum's type is int, so WBEM_INFINITE is the int -1, which code passes to IEnumWbemClassObject::Next(long lTimeout, ...)
+without a sign conversion. Under the windows-gnu ABI the same spelling gives the enum an unsigned type (0xffffffff does
+not fit int), so passing it to a long is a sign conversion (-Wsign-conversion, an error in base). mingw-w64's wbemcli.h
+spells it as the SDK does. Writing -1 gives windows-gnu the type and value the MSVC ABI gives the SDK's spelling; the
+bits passed as a long are the same 0xffffffff.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/wbemcli.h b/mingw-w64-headers/include/wbemcli.h
+index a1e0566..1d4318e 100644
+--- a/mingw-w64-headers/include/wbemcli.h
++++ b/mingw-w64-headers/include/wbemcli.h
+@@ -495,7 +495,7 @@ typedef enum tag_WBEM_STATUS_TYPE {
+ } WBEM_STATUS_TYPE;
+ typedef enum tag_WBEM_TIMEOUT_TYPE {
+     WBEM_NO_WAIT = 0,
+-    WBEM_INFINITE = 0xffffffff
++    WBEM_INFINITE = -1
+ } WBEM_TIMEOUT_TYPE;
+ typedef enum tag_WBEM_CONDITION_FLAG_TYPE {
+     WBEM_FLAG_ALWAYS = 0,

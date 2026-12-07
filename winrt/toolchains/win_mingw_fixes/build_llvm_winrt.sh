@@ -56,6 +56,8 @@
 #    VariantCopyInd's source parameter is const, as in the Windows SDK (base's ScopedVariant passes const VARIANT*).
 #  - mingw-w64-propvarutil-variantcompare.patch on the installed mingw-w64 headers: propvarutil.h declares
 #    VariantCompare (propsys), as the Windows SDK's does (base's ScopedVariant::Compare).
+#  - mingw-w64-wbemcli-wbem-infinite.patch on the installed mingw-w64 headers: WBEM_INFINITE is -1, the int value
+#    the Windows SDK's 0xffffffff has under the MSVC ABI (base's wmi.cc passes it to a long without a sign conversion).
 #  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
 #    an interface whose GUID is given by __declspec(uuid) or MIDL_INTERFACE is that GUID (guiddef.h's
 #    __mingw_uuidof primary is defined; rpcndr.h's MIDL_INTERFACE carries the uuid, as in the Windows SDK).
@@ -186,6 +188,10 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
   < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-propvarutil-variantcompare.patch"
 printf '#include <windows.h>\n#include <propvarutil.h>\nint c(const VARIANT &a, const VARIANT &b) { return VariantCompare(a, b); }\n' > "$T/vcmp.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/vcmp.cc"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-wbemcli-wbem-infinite.patch"
+printf '#include <windows.h>\n#include <wbemcli.h>\nstatic_assert(WBEM_INFINITE == -1, "");\nlong l = WBEM_INFINITE;\n' > "$T/wbem.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only -Werror -Wsign-conversion "$T/wbem.cc"
 # winternl.h: the SDK's, prefixed with an empty __kernel_entry (an annotation of the SDK's headers that mingw-w64
 # does not define). Chromium's own definitions of the NT types the SDK leaves out (sandbox/win/src/nt_internals.h's
 # FILE_RENAME_INFORMATION, ...) then compile next to it.
