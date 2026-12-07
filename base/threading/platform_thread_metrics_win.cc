@@ -74,11 +74,11 @@ PlatformThreadMetrics::PlatformThreadMetrics(win::ScopedHandle&& handle)
 
 std::optional<TimeDelta> PlatformThreadMetrics::GetCumulativeCPUUsage() {
   TRACE_EVENT("base", "Thread::GetCumulativeCPUUsage");
-#if defined(ARCH_CPU_ARM64)
+#if defined(ARCH_CPU_ARM_FAMILY)
   // Precise CPU usage is not available on Arm CPUs because they don't support
   // constant rate TSC.
   return GetImpreciseCumulativeCPUUsage(handle_);
-#else   // !defined(ARCH_CPU_ARM64)
+#else   // !defined(ARCH_CPU_ARM_FAMILY)
   if (!time_internal::HasConstantRateTSC()) {
     return GetImpreciseCumulativeCPUUsage(handle_);
   }
@@ -98,7 +98,7 @@ std::optional<TimeDelta> PlatformThreadMetrics::GetCumulativeCPUUsage() {
   }
 
   return Seconds(cycle_time / tsc_ticks_per_second);
-#endif  // !defined(ARCH_CPU_ARM64)
+#endif  // !defined(ARCH_CPU_ARM_FAMILY)
 }
 
 }  // namespace base

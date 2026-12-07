@@ -166,7 +166,7 @@ int64_t QPCNowRaw() {
   return perf_counter_now.QuadPart;
 }
 
-#if !defined(ARCH_CPU_ARM64)
+#if !defined(ARCH_CPU_ARM_FAMILY)
 // Returns the performance frequency.
 int64_t QPFRaw() {
   LARGE_INTEGER perf_counter_frequency = {};
@@ -777,7 +777,7 @@ ThreadTicks ThreadTicks::GetForThread(
     const PlatformThreadHandle& thread_handle) {
   DCHECK(IsSupported());
 
-#if defined(ARCH_CPU_ARM64)
+#if defined(ARCH_CPU_ARM_FAMILY)
   // QueryThreadCycleTime versus TSCTicksPerSecond doesn't have much relation to
   // actual elapsed time on Windows on Arm, because QueryThreadCycleTime is
   // backed by the actual number of CPU cycles executed, rather than a
@@ -812,7 +812,7 @@ ThreadTicks ThreadTicks::GetForThread(
 
 // static
 bool ThreadTicks::IsSupportedWin() {
-#if defined(ARCH_CPU_ARM64)
+#if defined(ARCH_CPU_ARM_FAMILY)
   // The Arm implementation does not use QueryThreadCycleTime and therefore does
   // not care about the time stamp counter.
   return true;
@@ -823,7 +823,7 @@ bool ThreadTicks::IsSupportedWin() {
 
 // static
 void ThreadTicks::WaitUntilInitializedWin() {
-#if !defined(ARCH_CPU_ARM64)
+#if !defined(ARCH_CPU_ARM_FAMILY)
   while (time_internal::TSCTicksPerSecond() == 0) {
     ::Sleep(10);
   }
@@ -926,7 +926,7 @@ ABI::Windows::Foundation::TimeSpan TimeDelta::ToWinrtTimeSpan() const {
   return time_span;
 }
 
-#if !defined(ARCH_CPU_ARM64)
+#if !defined(ARCH_CPU_ARM_FAMILY)
 namespace time_internal {
 
 bool HasConstantRateTSC() {
@@ -991,6 +991,6 @@ double TSCTicksPerSecond() {
 }
 
 }  // namespace time_internal
-#endif  // defined(ARCH_CPU_ARM64)
+#endif  // defined(ARCH_CPU_ARM_FAMILY)
 
 }  // namespace base

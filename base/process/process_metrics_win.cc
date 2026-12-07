@@ -183,11 +183,11 @@ ProcessMetrics::GetMemoryInfo() const {
 base::expected<TimeDelta, ProcessCPUUsageError>
 ProcessMetrics::GetCumulativeCPUUsage() {
   TRACE_EVENT("base", "GetCumulativeCPUUsage");
-#if defined(ARCH_CPU_ARM64)
+#if defined(ARCH_CPU_ARM_FAMILY)
   // Precise CPU usage is not available on Arm CPUs because they don't support
   // constant rate TSC.
   return GetImpreciseCumulativeCPUUsage(process_);
-#else   // !defined(ARCH_CPU_ARM64)
+#else   // !defined(ARCH_CPU_ARM_FAMILY)
   if (!time_internal::HasConstantRateTSC()) {
     return GetImpreciseCumulativeCPUUsage(process_);
   }
@@ -213,7 +213,7 @@ ProcessMetrics::GetCumulativeCPUUsage() {
 
   const double process_time_seconds = process_cycle_time / tsc_ticks_per_second;
   return base::ok(Seconds(process_time_seconds));
-#endif  // !defined(ARCH_CPU_ARM64)
+#endif  // !defined(ARCH_CPU_ARM_FAMILY)
 }
 
 ProcessMetrics::ProcessMetrics(ProcessHandle process) {

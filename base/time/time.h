@@ -510,7 +510,7 @@ class TimeBase {
 };
 
 #if BUILDFLAG(IS_WIN)
-#if defined(ARCH_CPU_ARM64)
+#if defined(ARCH_CPU_ARM_FAMILY)
 // TSCTicksPerSecond is not supported on Windows on Arm systems because the
 // cycle-counting methods use the actual CPU cycle count, and not a consistent
 // incrementing counter.
