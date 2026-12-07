@@ -1,0 +1,14 @@
+diff --git a/rtc_base/checks.cc b/rtc_base/checks.cc
+index d1e00947d9ce68b0c70004ce61043a148f539fd9..7023ccf9ba079703aa583165f5b10fb555ca98f3 100644
+--- a/rtc_base/checks.cc
++++ b/rtc_base/checks.cc
+@@ -29,7 +29,8 @@
+ #endif
+ 
+ #if defined(WEBRTC_WIN)
+-#define LAST_SYSTEM_ERROR (::GetLastError())
++// (The %u in the messages below: GetLastError()'s DWORD is unsigned long.)
++#define LAST_SYSTEM_ERROR (static_cast<unsigned>(::GetLastError()))
+ #elif defined(WEBRTC_POSIX)
+ #include <cerrno>
+ #define LAST_SYSTEM_ERROR (errno)

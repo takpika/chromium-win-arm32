@@ -11,4 +11,5 @@ third_party/litert/src third_party+litert+src.patch
 third_party/pdfium third_party+pdfium.patch
 third_party/perfetto third_party+perfetto.patch
 third_party/swiftshader third_party+swiftshader.patch
+third_party/webrtc third_party+webrtc.patch
 v8 v8.patch
