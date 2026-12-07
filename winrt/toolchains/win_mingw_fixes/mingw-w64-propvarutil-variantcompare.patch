@@ -1,0 +1,20 @@
+mingw-w64 headers: propvarutil.h declares VariantCompare, as the Windows SDK's does.
+
+The Windows SDK's propvarutil.h declares `PSSTDAPI_(int) VariantCompare(REFVARIANT var1, REFVARIANT var2)` (propsys.dll)
+among its helpers; mingw-w64's declares PropVariantCompareEx but not VariantCompare. The declaration is added after
+PropVariantCompareEx's, in mingw-w64's spelling (PSSTDAPI_(INT); SAL annotations omitted as in this header).
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/propvarutil.h b/mingw-w64-headers/include/propvarutil.h
+index 6c2f4e7..b148a74 100644
+--- a/mingw-w64-headers/include/propvarutil.h
++++ b/mingw-w64-headers/include/propvarutil.h
+@@ -97,6 +97,7 @@ PSSTDAPI InitVariantFromBuffer(const VOID *pv, UINT cb, VARIANT *pvar);
+ PSSTDAPI VariantToGUID(const VARIANT *pvar, GUID *guid);
+ PSSTDAPI_(INT) PropVariantCompareEx(REFPROPVARIANT propvar1, REFPROPVARIANT propvar2,
+                                 PROPVAR_COMPARE_UNIT uint, PROPVAR_COMPARE_FLAGS flags);
++PSSTDAPI_(INT) VariantCompare(REFVARIANT var1, REFVARIANT var2);
+ PSSTDAPI InitPropVariantFromFileTime(const FILETIME *pftIn, PROPVARIANT *ppropvar);
+ PSSTDAPI InitPropVariantFromStringVector(PCWSTR *strs, ULONG count, PROPVARIANT *ppropvar);
+ 
