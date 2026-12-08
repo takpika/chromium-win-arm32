@@ -1,0 +1,32 @@
+mingw-w64 headers: with the UCRT, math.h defines frexpf inline, as the UCRT's own math.h does.
+
+The Microsoft UCRT has no frexpf function: its math.h defines it inline, `return (float)frexp(_X, _Y);`, for every
+architecture (ucrt/math.h:682), and its libraries export only frexp (the 32-bit ARM libucrt.lib defines frexp and no
+frexpf). mingw-w64's math.h, under _UCRT, only declares frexpf extern (its inline is excluded for _UCRT, and for
+-O0 builds by __CRT__NO_INLINE), relying on mingw-w64's own libraries for the definition. A toolchain that links the
+Microsoft static CRT instead (this one) is left with an unresolved frexpf in every caller - swiftshader's
+astc_image_load_store.cpp.
+With _UCRT the header now defines frexpf as the UCRT's math.h does, through mingw-w64's __mingw_ovr (inline in C++,
+static inline in C), independent of __CRT__NO_INLINE; without _UCRT the declarations are unchanged.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/math.h b/mingw-w64-headers/include/math.h
+index dc064a0..62dca94 100644
+--- a/mingw-w64-headers/include/math.h
++++ b/mingw-w64-headers/include/math.h
+@@ -760,9 +760,14 @@ __mingw_choose_expr (                                         \
+   extern long double __cdecl expm1l(long double);
+ 
+ /* 7.12.6.4 Double in C89 */
++#ifdef _UCRT
++  /* The UCRT defines frexpf only inline, in its math.h; its libraries have no frexpf. */
++  __mingw_ovr float frexpf(float _X,int *_Y) { return ((float)frexp((double)_X,_Y)); }
++#else
+   extern float frexpf(float _X,int *_Y);
+ #if !defined(__CRT__NO_INLINE) && !defined(_UCRT)
+   __CRT_INLINE float frexpf(float _X,int *_Y) { return ((float)frexp((double)_X,_Y)); }
++#endif
+ #endif
+   extern long double __cdecl frexpl(long double,int *);
+ 

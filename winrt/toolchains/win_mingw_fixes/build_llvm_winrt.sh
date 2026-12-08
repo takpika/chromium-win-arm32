@@ -59,6 +59,8 @@
 #  - mingw-w64-evntprov-provider-traits.patch on the installed mingw-w64 headers: evntprov.h declares
 #    EventProviderSetTraits and the other EventSetInformation classes, the EVENT_DATA_DESCRIPTOR_TYPE_* values and
 #    the descriptor's Type field, as the Windows SDK's does (base's trace_logging_minimal_win.cc, V8's ETW support).
+#  - mingw-w64-math-frexpf-ucrt.patch on the installed mingw-w64 headers: with the UCRT, math.h defines frexpf inline,
+#    as the UCRT's math.h does (the Microsoft static CRT has no frexpf; swiftshader calls it).
 #  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
 #    an interface whose GUID is given by __declspec(uuid) or MIDL_INTERFACE is that GUID (guiddef.h's
 #    __mingw_uuidof primary is defined; rpcndr.h's MIDL_INTERFACE carries the uuid, as in the Windows SDK).
@@ -205,6 +207,15 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 # (it includes evntprov.h); the descriptor keeps its 16 bytes.
 printf '#include <windows.h>\n#include <evntprov.h>\n#include <evntrace.h>\nEVENT_INFO_CLASS c = EventProviderSetTraits;\nvoid f(EVENT_DATA_DESCRIPTOR *d) { d[0].Reserved = EVENT_DATA_DESCRIPTOR_TYPE_PROVIDER_METADATA; d[1].Type = EVENT_DATA_DESCRIPTOR_TYPE_EVENT_METADATA; }\nstatic_assert(sizeof(EVENT_DATA_DESCRIPTOR) == 16, "");\n' > "$T/evp.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/evp.cc"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-math-frexpf-ucrt.patch"
+# A frexpf caller, in C and C++, at -O0 and -O2, leaves no external reference to frexpf (the static CRT has none).
+printf '#include <math.h>\nfloat f(float x, int *e) { return frexpf(x, e); }\n' > "$T/frx.c"
+for o in -O0 -O2; do
+  "$OUT/bin/clang" --target=armv7-w64-windows-gnu $o -c "$T/frx.c" -o "$T/frx.o"
+  "$OUT/bin/clang" --target=armv7-w64-windows-gnu $o -x c++ -c "$T/frx.c" -o "$T/frx_cc.o"
+  if "$OUT/bin/llvm-nm" -u "$T/frx.o" "$T/frx_cc.o" | grep -qw frexpf; then echo "frexpf still external ($o)" >&2; exit 1; fi
+done
 # winternl.h: the SDK's, prefixed with an empty __kernel_entry (an annotation of the SDK's headers that mingw-w64
 # does not define). Chromium's own definitions of the NT types the SDK leaves out (sandbox/win/src/nt_internals.h's
 # FILE_RENAME_INFORMATION, ...) then compile next to it.
