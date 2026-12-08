@@ -1,0 +1,22 @@
+mingw-w64 headers: ws2tcpip.h defines AI_DNS_ONLY.
+
+The Windows SDK's ws2def.h defines the getaddrinfo hint flag AI_DNS_ONLY 0x00000010 ("restrict queries to unicast DNS
+only (no LLMNR, netbios, etc.)"), without a version condition (shared/ws2def.h:889). mingw-w64 keeps the AI_* flags in
+ws2tcpip.h and lacks this one. net/dns/host_resolver_system_task.cc sets it when the caller asks to avoid multicast
+resolution. It is added with the SDK's value after AI_NUMERICHOST, before mingw-w64's _WIN32_WINNT >= 0x0600 block,
+since the SDK defines it unconditionally.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/ws2tcpip.h b/mingw-w64-headers/include/ws2tcpip.h
+index 9376d68..04d8243 100644
+--- a/mingw-w64-headers/include/ws2tcpip.h
++++ b/mingw-w64-headers/include/ws2tcpip.h
+@@ -191,6 +191,7 @@ typedef ADDRINFOA ADDRINFO,*LPADDRINFO;
+ #define AI_PASSIVE                  0x00000001
+ #define AI_CANONNAME                0x00000002
+ #define AI_NUMERICHOST              0x00000004
++#define AI_DNS_ONLY                 0x00000010
+ #if (_WIN32_WINNT >= 0x0600)
+ #define AI_NUMERICSERV              0x00000008
+ #define AI_ALL                      0x00000100
