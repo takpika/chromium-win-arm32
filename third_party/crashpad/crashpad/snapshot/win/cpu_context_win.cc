@@ -256,6 +256,39 @@ void InitializeARM64Context(const CONTEXT* context, CPUContextARM64* out) {
   }
 }
 
+#elif defined(ARCH_CPU_ARMEL)
+
+void InitializeARMContext(const CONTEXT* context, CPUContextARM* out) {
+  memset(out, 0, sizeof(*out));
+
+  LOG_IF(ERROR, !HasContextPart(context, CONTEXT_ARM)) << "non-arm context";
+
+  if (HasContextPart(context, CONTEXT_CONTROL)) {
+    out->sp = context->Sp;
+    out->lr = context->Lr;
+    out->pc = context->Pc;
+    out->cpsr = context->Cpsr;
+  }
+
+  if (HasContextPart(context, CONTEXT_INTEGER)) {
+    // R0..R12 are consecutive in CONTEXT; CPUContextARM keeps r0..r10 in regs,
+    // r11 in fp and r12 in ip.
+    static_assert(sizeof(out->regs) == 11 * sizeof(context->R0),
+                  "types must be equivalent");
+    memcpy(&out->regs[0], &context->R0, sizeof(out->regs));
+    out->fp = context->R11;
+    out->ip = context->R12;
+  }
+
+  if (HasContextPart(context, CONTEXT_FLOATING_POINT)) {
+    static_assert(sizeof(out->vfp_regs.vfp) == sizeof(context->D),
+                  "types must be equivalent");
+    memcpy(&out->vfp_regs.vfp, &context->D, sizeof(out->vfp_regs.vfp));
+    out->vfp_regs.fpscr = context->Fpscr;
+    out->have_vfp_regs = true;
+  }
+}
+
 #else
 #error Unsupported Windows Arch
 #endif  // ARCH_CPU_X86
