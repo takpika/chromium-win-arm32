@@ -85,6 +85,9 @@
 #    SO_RANDOMIZE_PORT, IP_RECVECN and IPV6_RECVECN, as the Windows SDK's ws2def.h and ws2ipdef.h do (net's sockets).
 #  - mingw-w64-ws2tcpip-ai-dns-only.patch on the installed mingw-w64 headers: ws2tcpip.h defines AI_DNS_ONLY, as the
 #    Windows SDK's ws2def.h does (net's system host resolver).
+#  - mingw-w64-netioapi-connectivity-hint.patch on the installed mingw-w64 headers: nldef.h defines the network
+#    connectivity hint types and netioapi.h declares GetNetworkConnectivityHint, as the Windows SDK's do (net's
+#    change notifier, the updater's network fetcher).
 #  - mdmregistration.h, which mingw-w64 does not have: the Windows SDK's (the toolchain package's 10.0.26100
 #    um/mdmregistration.h, sha256-checked); base's win_util.cc includes it (below).
 #  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
@@ -293,6 +296,11 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 # The resolver flag is defined with the SDK's value, as net's resolver uses it.
 printf '#include <winsock2.h>\n#include <ws2tcpip.h>\nvoid f(struct addrinfo *h) { h->ai_flags |= AI_DNS_ONLY; }\n_Static_assert(AI_DNS_ONLY == 0x10, "");\n' > "$T/dns.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -D_WIN32_WINNT=0x0A00 -fsyntax-only "$T/dns.c"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-netioapi-connectivity-hint.patch"
+# The connectivity hint is declared through <iphlpapi.h> and read as net's change notifier reads it.
+printf '#include <winsock2.h>\n#include <iphlpapi.h>\nint f(void) { NL_NETWORK_CONNECTIVITY_HINT h = {0}; h.ConnectivityCost = NetworkConnectivityCostHintUnknown; if (GetNetworkConnectivityHint(&h) != NO_ERROR) return -1; return h.ConnectivityLevel == NetworkConnectivityLevelHintConstrainedInternetAccess || h.Roaming; }\n' > "$T/nch.c"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -D_WIN32_WINNT=0x0A00 -fsyntax-only "$T/nch.c"
 # What win_util.cc and cloud_ap_provider_win.cc use compiles with the Windows version Chromium's Windows compiles
 # use, with wincrypt.h before lm.h and without it (lmjoin.h's PCCERT_CONTEXT typedef).
 cat > "$T/aad.cc" <<'EOF'
