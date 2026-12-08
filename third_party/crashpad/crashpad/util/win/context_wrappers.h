@@ -28,7 +28,7 @@ inline void* ProgramCounterFromCONTEXT(const CONTEXT* context) {
   return reinterpret_cast<void*>(context->Eip);
 #elif defined(ARCH_CPU_X86_64)
   return reinterpret_cast<void*>(context->Rip);
-#elif defined(ARCH_CPU_ARM64)
+#elif defined(ARCH_CPU_ARM64) || defined(ARCH_CPU_ARMEL)
   return reinterpret_cast<void*>(context->Pc);
 #else
 #error Unsupported Windows Arch
