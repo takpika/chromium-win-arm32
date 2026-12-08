@@ -1,0 +1,22 @@
+mingw-w64 headers: ntstatus.h defines STATUS_DEVICE_HARDWARE_ERROR.
+
+The Windows SDK's ntstatus.h defines STATUS_DEVICE_HARDWARE_ERROR as ((NTSTATUS)0xC0000483L) (shared/ntstatus.h:9836).
+mingw-w64's ntstatus.h has the other device errors (STATUS_DEVICE_DATA_ERROR, STATUS_DEVICE_NOT_CONNECTED, ...) but
+not this one. lzma_sdk's google/seven_zip_reader.cc maps it, with those, to an I/O error when a mapped archive page
+cannot be read. It is added with the SDK's value in mingw-w64's value order (after 0xC0000454, the highest code below
+it the header has).
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/ntstatus.h b/mingw-w64-headers/include/ntstatus.h
+index c511d2e..458c585 100644
+--- a/mingw-w64-headers/include/ntstatus.h
++++ b/mingw-w64-headers/include/ntstatus.h
+@@ -1002,6 +1002,7 @@
+ #define STATUS_SYSTEM_DEVICE_NOT_FOUND ((NTSTATUS)0xC0000452)
+ #define STATUS_RESTART_BOOT_APPLICATION ((NTSTATUS)0xC0000453)
+ #define STATUS_INSUFFICIENT_NVRAM_RESOURCES ((NTSTATUS)0xC0000454)
++#define STATUS_DEVICE_HARDWARE_ERROR ((NTSTATUS)0xC0000483)
+ #define STATUS_CASE_DIFFERING_NAMES_IN_DIR ((NTSTATUS)0xC00004B3)
+ #define STATUS_INVALID_TASK_NAME ((NTSTATUS)0xC0000500)
+ #define STATUS_INVALID_TASK_INDEX ((NTSTATUS)0xC0000501)

@@ -69,6 +69,8 @@
 #    mingw-w64-tpcshrd-tabletpenservice-property.patch on the installed mingw-w64 headers: the Azure AD join
 #    information API, the device form values and the tablet pen service property name the Windows SDK's lmjoin.h,
 #    winnt.h and tpcshrd.h have (base's win_util.cc, chrome's cloud_ap_provider_win.cc).
+#  - mingw-w64-ntstatus-device-hardware-error.patch on the installed mingw-w64 headers: ntstatus.h defines
+#    STATUS_DEVICE_HARDWARE_ERROR, as the Windows SDK's does (lzma_sdk's seven_zip_reader.cc).
 #  - mdmregistration.h, which mingw-w64 does not have: the Windows SDK's (the toolchain package's 10.0.26100
 #    um/mdmregistration.h, sha256-checked); base's win_util.cc includes it (below).
 #  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
@@ -271,6 +273,11 @@ for w in "" -DWITH_WINCRYPT; do
   "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -D_WIN32_WINNT=0x0A00 -DNTDDI_VERSION=NTDDI_WIN11_GE \
     -DUNICODE -D_UNICODE $w -fsyntax-only "$T/aad.cc"
 done
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-ntstatus-device-hardware-error.patch"
+# The status code is defined, with seven_zip_reader.cc's includes, next to the other device errors it handles.
+printf '#include <ntstatus.h>\n#include <windows.h>\nint f(long s) { switch (s) { case STATUS_DEVICE_HARDWARE_ERROR: case STATUS_DEVICE_DATA_ERROR: return 1; } return 0; }\nstatic_assert(STATUS_DEVICE_HARDWARE_ERROR == (NTSTATUS)0xC0000483L, "");\n' > "$T/nts.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fsyntax-only "$T/nts.cc"
 # winternl.h: the SDK's, prefixed with an empty __kernel_entry (an annotation of the SDK's headers that mingw-w64
 # does not define). Chromium's own definitions of the NT types the SDK leaves out (sandbox/win/src/nt_internals.h's
 # FILE_RENAME_INFORMATION, ...) then compile next to it.
