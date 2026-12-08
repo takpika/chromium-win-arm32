@@ -1,0 +1,26 @@
+mingw-w64 headers: rpcdcep.h declares I_RpcOpenClientProcess.
+
+The Windows SDK's rpcdcep.h declares I_RpcOpenClientProcess(RPC_BINDING_HANDLE Binding, unsigned long DesiredAccess,
+void **ClientProcess) for NTDDI_VERSION >= NTDDI_VISTA (shared/rpcdcep.h:1245-1254); rpcrt4.dll exports it since
+Windows Vista. mingw-w64's rpcdcep.h (included by rpc.h through rpcdce.h) does not declare it.
+chrome/windows_services/service_program/get_calling_process.cc calls it to open the RPC caller's process. It is added
+at the end of the header's declarations with the SDK's parameter types (unsigned __LONG32 for unsigned long, the
+header's convention), under _WIN32_WINNT >= 0x0600.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/rpcdcep.h b/mingw-w64-headers/include/rpcdcep.h
+index 3055aa6..4235470 100644
+--- a/mingw-w64-headers/include/rpcdcep.h
++++ b/mingw-w64-headers/include/rpcdcep.h
+@@ -264,6 +264,10 @@ extern "C" {
+   RPCRTAPI RPC_STATUS RPC_ENTRY I_RpcReplyToClientWithStatus(void *ConnectionParameter,RPC_STATUS RpcStatus);
+   RPCRTAPI void RPC_ENTRY I_RpcRecordCalloutFailure(RPC_STATUS RpcStatus,RDR_CALLOUT_STATE *CallOutState,unsigned short *DllName);
+ 
++#if _WIN32_WINNT >= 0x0600
++  RPCRTAPI RPC_STATUS RPC_ENTRY I_RpcOpenClientProcess(RPC_BINDING_HANDLE Binding,unsigned __LONG32 DesiredAccess,void **ClientProcess);
++#endif
++
+ #ifdef __cplusplus
+ }
+ #endif

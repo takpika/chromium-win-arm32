@@ -73,6 +73,8 @@
 #    winnt.h and tpcshrd.h have (base's win_util.cc, chrome's cloud_ap_provider_win.cc).
 #  - mingw-w64-ntstatus-device-hardware-error.patch on the installed mingw-w64 headers: ntstatus.h defines
 #    STATUS_DEVICE_HARDWARE_ERROR, as the Windows SDK's does (lzma_sdk's seven_zip_reader.cc).
+#  - mingw-w64-rpcdcep-openclientprocess.patch on the installed mingw-w64 headers: rpcdcep.h declares
+#    I_RpcOpenClientProcess, as the Windows SDK's does (chrome/windows_services' get_calling_process.cc).
 #  - mdmregistration.h, which mingw-w64 does not have: the Windows SDK's (the toolchain package's 10.0.26100
 #    um/mdmregistration.h, sha256-checked); base's win_util.cc includes it (below).
 #  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
@@ -287,6 +289,11 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 # The status code is defined, with seven_zip_reader.cc's includes, next to the other device errors it handles.
 printf '#include <ntstatus.h>\n#include <windows.h>\nint f(long s) { switch (s) { case STATUS_DEVICE_HARDWARE_ERROR: case STATUS_DEVICE_DATA_ERROR: return 1; } return 0; }\nstatic_assert(STATUS_DEVICE_HARDWARE_ERROR == (NTSTATUS)0xC0000483L, "");\n' > "$T/nts.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fsyntax-only "$T/nts.cc"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-rpcdcep-openclientprocess.patch"
+# I_RpcOpenClientProcess is declared through <rpc.h> and called as get_calling_process.cc calls it.
+printf '#include <windows.h>\n#include <rpc.h>\nRPC_STATUS f(DWORD a) { HANDLE h; return ::I_RpcOpenClientProcess(nullptr, a, &h); }\n' > "$T/rpc.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -D_WIN32_WINNT=0x0A00 -fsyntax-only "$T/rpc.cc"
 # winternl.h: the SDK's, prefixed with an empty __kernel_entry (an annotation of the SDK's headers that mingw-w64
 # does not define). Chromium's own definitions of the NT types the SDK leaves out (sandbox/win/src/nt_internals.h's
 # FILE_RENAME_INFORMATION, ...) then compile next to it.
