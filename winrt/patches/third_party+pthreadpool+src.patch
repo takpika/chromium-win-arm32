@@ -1,0 +1,13 @@
+diff --git a/src/pthreads.c b/src/pthreads.c
+index 0ea30be6317935363ff36047924f948d3dc4e395..c58b6ce053b8129ff851639c9f14e31d95353e66 100644
+--- a/src/pthreads.c
++++ b/src/pthreads.c
+@@ -79,7 +79,7 @@
+ #define alloca _alloca
+ #elif !defined(alloca) && defined(__GNUC__)
+ #define alloca(s) __builtin_alloca(s)
+-#else
++#elif !defined(alloca)
+ #include <alloca.h>
+ #endif
+ 
