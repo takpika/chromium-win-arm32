@@ -1,0 +1,24 @@
+mingw-w64 headers: winbase.h includes enclaveapi.h, as the Windows SDK's winbase.h does.
+
+The Windows SDK's winbase.h includes enclaveapi.h (um/winbase.h:58), which declares the enclave API
+(IsEnclaveTypeSupported, CreateEnclave, LoadEnclaveData, InitializeEnclave, LoadEnclaveImage, CallEnclave,
+TerminateEnclave, DeleteEnclave), so <windows.h> declares it. mingw-w64 has no enclaveapi.h; build_llvm_winrt.sh
+installs the SDK's (sha256-checked). chrome/services/util_win/processor_metrics.cc includes <objbase.h> and
+<sysinfoapi.h> and takes IsEnclaveTypeSupported's type with decltype. The include goes where it sorts in mingw-w64's
+alphabetical list of the API-set headers winbase.h includes (after debugapi.h).
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include), after it installs
+enclaveapi.h.
+
+diff --git a/mingw-w64-headers/include/winbase.h b/mingw-w64-headers/include/winbase.h
+index 43d80a7..2a19ad4 100644
+--- a/mingw-w64-headers/include/winbase.h
++++ b/mingw-w64-headers/include/winbase.h
+@@ -13,6 +13,7 @@
+ #include <minwinbase.h>
+ #include <bemapiset.h>
+ #include <debugapi.h>
++#include <enclaveapi.h>
+ #include <errhandlingapi.h>
+ #include <fibersapi.h>
+ #include <fileapi.h>

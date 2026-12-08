@@ -78,6 +78,9 @@
 #    STATUS_DEVICE_HARDWARE_ERROR, as the Windows SDK's does (lzma_sdk's seven_zip_reader.cc).
 #  - mingw-w64-rpcdcep-openclientprocess.patch on the installed mingw-w64 headers: rpcdcep.h declares
 #    I_RpcOpenClientProcess, as the Windows SDK's does (chrome/windows_services' get_calling_process.cc).
+#  - enclaveapi.h, which mingw-w64 does not have: the Windows SDK's (the toolchain package's 10.0.26100
+#    um/enclaveapi.h, sha256-checked), included by winbase.h as in the SDK (mingw-w64-winbase-enclaveapi.patch);
+#    chrome's processor_metrics.cc takes IsEnclaveTypeSupported's type from it (below).
 #  - mdmregistration.h, which mingw-w64 does not have: the Windows SDK's (the toolchain package's 10.0.26100
 #    um/mdmregistration.h, sha256-checked); base's win_util.cc includes it (below).
 #  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
@@ -263,6 +266,19 @@ done
 MDM=$(find "$SRC/third_party/depot_tools/win_toolchain" -ipath '*/include/10.0.26100.0/um/mdmregistration.h' | sort | head -n 1)
 echo "9ced99db4c56e2af8f8a77437ee1e657ce904f9383406e26e893f98d5dfd3233  $MDM" | sha256sum -c -
 cp "$MDM" "$OUT/generic-w64-mingw32/include/mdmregistration.h"
+# enclaveapi.h: the SDK's, found and checked the same way, and included by winbase.h, as the SDK's winbase.h does.
+ENC=$(find "$SRC/third_party/depot_tools/win_toolchain" -ipath '*/include/10.0.26100.0/um/enclaveapi.h' | sort | head -n 1)
+echo "9467c4bc6400057c3d3205d53667000be525cad64a381552291e869430af6a76  $ENC" | sha256sum -c -
+cp "$ENC" "$OUT/generic-w64-mingw32/include/enclaveapi.h"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-winbase-enclaveapi.patch"
+# The enclave API is declared through <windows.h> alone, in C and C++, with and without WIN32_LEAN_AND_MEAN.
+printf '#include <windows.h>\nBOOL f(void) { return IsEnclaveTypeSupported(ENCLAVE_TYPE_SGX) && IsEnclaveTypeSupported(ENCLAVE_TYPE_VBS_BASIC); }\nLPVOID g(HANDLE p) { return CreateEnclave(p, 0, 0, 0, ENCLAVE_TYPE_VBS, 0, 0, 0); }\n' > "$T/enc.c"
+for x in "" -DWIN32_LEAN_AND_MEAN; do
+  "$OUT/bin/clang" --target=armv7-w64-windows-gnu -D_WIN32_WINNT=0x0A00 -DNTDDI_VERSION=NTDDI_WIN11_GE $x -fsyntax-only "$T/enc.c"
+  "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -D_WIN32_WINNT=0x0A00 -DNTDDI_VERSION=NTDDI_WIN11_GE $x \
+    -x c++ -fsyntax-only "$T/enc.c"
+done
 # What win_util.cc and cloud_ap_provider_win.cc use compiles with the Windows version Chromium's Windows compiles
 # use, with wincrypt.h before lm.h and without it (lmjoin.h's PCCERT_CONTEXT typedef).
 cat > "$T/aad.cc" <<'EOF'
