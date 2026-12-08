@@ -282,7 +282,7 @@ void ProcessSnapshotWin::InitializeUnloadedModules() {
     return;
   }
   using Traits = process_types::internal::Traits64;
-#elif defined(ARCH_CPU_X86)
+#elif defined(ARCH_CPU_X86) || defined(ARCH_CPU_ARMEL)
   using Traits = process_types::internal::Traits32;
 #else
 #error port
