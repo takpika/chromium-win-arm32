@@ -61,6 +61,8 @@
 #    the descriptor's Type field, as the Windows SDK's does (base's trace_logging_minimal_win.cc, V8's ETW support).
 #  - mingw-w64-math-frexpf-ucrt.patch on the installed mingw-w64 headers: with the UCRT, math.h defines frexpf inline,
 #    as the UCRT's math.h does (the Microsoft static CRT has no frexpf; swiftshader calls it).
+#  - mingw-w64-wincrypt-symbol-prefix.patch on the installed mingw-w64 headers: wincrypt.h honours
+#    WINCRYPT_USE_SYMBOL_PREFIX, as the Windows SDK's does (Chromium defines it to include BoringSSL with windows.h).
 #  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
 #    an interface whose GUID is given by __declspec(uuid) or MIDL_INTERFACE is that GUID (guiddef.h's
 #    __mingw_uuidof primary is defined; rpcndr.h's MIDL_INTERFACE carries the uuid, as in the Windows SDK).
@@ -216,6 +218,13 @@ for o in -O0 -O2; do
   "$OUT/bin/clang" --target=armv7-w64-windows-gnu $o -x c++ -c "$T/frx.c" -o "$T/frx_cc.o"
   if "$OUT/bin/llvm-nm" -u "$T/frx.o" "$T/frx_cc.o" | grep -qw frexpf; then echo "frexpf still external ($o)" >&2; exit 1; fi
 done
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-wincrypt-symbol-prefix.patch"
+# With WINCRYPT_USE_SYMBOL_PREFIX, BoringSSL's type names compile after <wincrypt.h> and the prefixed constants exist;
+# without it, the constants are as before.
+printf '#include <windows.h>\n#include <wincrypt.h>\n#ifdef WINCRYPT_USE_SYMBOL_PREFIX\ntypedef struct X509_name_st X509_NAME; typedef struct X509_extension_st X509_EXTENSIONS; typedef struct ocsp_request_st OCSP_REQUEST; typedef struct ocsp_response_st OCSP_RESPONSE; typedef struct pkcs7_signer_info_st PKCS7_SIGNER_INFO;\nLPCSTR c[] = { WINCRYPT_X509_EXTENSIONS, WINCRYPT_X509_NAME, WINCRYPT_OCSP_REQUEST, WINCRYPT_OCSP_RESPONSE, WINCRYPT_PKCS7_SIGNER_INFO };\n#else\nLPCSTR c[] = { X509_EXTENSIONS, X509_NAME, OCSP_REQUEST, OCSP_RESPONSE, PKCS7_SIGNER_INFO };\n#endif\n' > "$T/wcp.c"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -DWINCRYPT_USE_SYMBOL_PREFIX -fsyntax-only "$T/wcp.c"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/wcp.c"
 # winternl.h: the SDK's, prefixed with an empty __kernel_entry (an annotation of the SDK's headers that mingw-w64
 # does not define). Chromium's own definitions of the NT types the SDK leaves out (sandbox/win/src/nt_internals.h's
 # FILE_RENAME_INFORMATION, ...) then compile next to it.

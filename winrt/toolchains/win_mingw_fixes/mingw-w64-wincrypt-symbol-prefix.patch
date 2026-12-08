@@ -1,0 +1,65 @@
+mingw-w64 headers: wincrypt.h honours WINCRYPT_USE_SYMBOL_PREFIX, as the Windows SDK's does.
+
+The Windows SDK's wincrypt.h defines five structure-type constants that collide with OpenSSL/BoringSSL type names -
+X509_EXTENSIONS, X509_NAME, OCSP_REQUEST, OCSP_RESPONSE, PKCS7_SIGNER_INFO - only without WINCRYPT_USE_SYMBOL_PREFIX,
+and with it as WINCRYPT_X509_EXTENSIONS, ... instead (um/wincrypt.h:2978-2988, 3123-3131, 3180-3186: "defined to avoid
+symbol collision with OpenSSL"). mingw-w64's wincrypt.h defines the five unconditionally. Chromium defines
+WINCRYPT_USE_SYMBOL_PREFIX (build/config/win:wincrypt_use_symbol_prefix) so that a translation unit can include both
+<windows.h> and BoringSSL's headers; with mingw-w64's header, BoringSSL's `typedef struct X509_name_st X509_NAME;`
+expands the macro and fails (base/files/file_util_win.cc via openssl/base.h).
+Each of the five is wrapped where it is, with the SDK's condition and prefixed name; nothing else in mingw-w64's
+headers refers to them.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/wincrypt.h b/mingw-w64-headers/include/wincrypt.h
+index 475ef78..c51d296 100644
+--- a/mingw-w64-headers/include/wincrypt.h
++++ b/mingw-w64-headers/include/wincrypt.h
+@@ -1510,9 +1510,17 @@ extern "C" {
+ #define X509_CERT_TO_BE_SIGNED ((LPCSTR) 2)
+ #define X509_CERT_CRL_TO_BE_SIGNED ((LPCSTR) 3)
+ #define X509_CERT_REQUEST_TO_BE_SIGNED ((LPCSTR) 4)
++#ifndef WINCRYPT_USE_SYMBOL_PREFIX
+ #define X509_EXTENSIONS ((LPCSTR) 5)
++#else
++#define WINCRYPT_X509_EXTENSIONS ((LPCSTR) 5)
++#endif
+ #define X509_NAME_VALUE ((LPCSTR) 6)
++#ifndef WINCRYPT_USE_SYMBOL_PREFIX
+ #define X509_NAME ((LPCSTR) 7)
++#else
++#define WINCRYPT_X509_NAME ((LPCSTR) 7)
++#endif
+ #define X509_PUBLIC_KEY_INFO ((LPCSTR) 8)
+ #define X509_AUTHORITY_KEY_ID ((LPCSTR) 9)
+ #define X509_KEY_ATTRIBUTES ((LPCSTR) 10)
+@@ -1579,8 +1587,16 @@ extern "C" {
+ #define CMC_ADD_ATTRIBUTES ((LPCSTR) 63)
+ #define X509_CERTIFICATE_TEMPLATE ((LPCSTR) 64)
+ #define OCSP_SIGNED_REQUEST ((LPCSTR) 65)
++#ifndef WINCRYPT_USE_SYMBOL_PREFIX
+ #define OCSP_REQUEST ((LPCSTR) 66)
++#else
++#define WINCRYPT_OCSP_REQUEST ((LPCSTR) 66)
++#endif
++#ifndef WINCRYPT_USE_SYMBOL_PREFIX
+ #define OCSP_RESPONSE ((LPCSTR) 67)
++#else
++#define WINCRYPT_OCSP_RESPONSE ((LPCSTR) 67)
++#endif
+ #define OCSP_BASIC_SIGNED_RESPONSE ((LPCSTR) 68)
+ #define OCSP_BASIC_RESPONSE ((LPCSTR) 69)
+ #define X509_LOGOTYPE_EXT ((LPCSTR) 70)
+@@ -1600,7 +1616,11 @@ extern "C" {
+ #define X509_SUBJECT_DIR_ATTRS ((LPCSTR) 84)
+ #define X509_ECC_PARAMETERS ((LPCSTR) 85)
+ 
++#ifndef WINCRYPT_USE_SYMBOL_PREFIX
+ #define PKCS7_SIGNER_INFO ((LPCSTR) 500)
++#else
++#define WINCRYPT_PKCS7_SIGNER_INFO ((LPCSTR) 500)
++#endif
+ #define CMS_SIGNER_INFO ((LPCSTR) 501)
+ 
+ #define szOID_AUTHORITY_KEY_IDENTIFIER "2.5.29.1"
