@@ -1,0 +1,24 @@
+mingw-w64 headers: corecrt_wio.h includes share.h, as the UCRT's corecrt_wio.h includes corecrt_share.h.
+
+The UCRT's corecrt_wio.h (included by its io.h and wchar.h) and corecrt_io.h include corecrt_share.h, which defines
+the _wsopen/_wfsopen share modes _SH_DENYRW, _SH_DENYWR, _SH_DENYRD, _SH_DENYNO, _SH_SECURE (ucrt/corecrt_wio.h:12,
+corecrt_io.h:11). mingw-w64 keeps those in share.h, which its corecrt_wio.h (included by its io.h and wchar.h) does
+not include, so code that includes <io.h> and uses a share mode without <share.h> - as upstream's Windows builds may -
+does not compile: base/files/file_util_win.cc includes <io.h> and passes _SH_DENYNO to _wfsopen.
+corecrt_wio.h now includes share.h after corecrt.h; share.h defines only these constants (and, unless NO_OLDNAMES,
+their SH_* aliases, as the UCRT's does unless __STDC__).
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/corecrt_wio.h b/mingw-w64-headers/include/corecrt_wio.h
+index 46c1ca3..209d1a8 100644
+--- a/mingw-w64-headers/include/corecrt_wio.h
++++ b/mingw-w64-headers/include/corecrt_wio.h
+@@ -7,6 +7,7 @@
+ #define _INC_CORECRT_WIO
+ 
+ #include <corecrt.h>
++#include <share.h>
+ 
+ _CRT_BEGIN_C_HEADER
+ 
