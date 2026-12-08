@@ -1,0 +1,48 @@
+mingw-w64 headers: winsock2.h and ws2ipdef.h define SO_RANDOMIZE_PORT, IP_RECVECN and IPV6_RECVECN.
+
+The Windows SDK defines the socket options net's sockets set: SO_RANDOMIZE_PORT 0x3005 ("randomize assignment of
+wildcard ports", SOL_SOCKET, _WIN32_WINNT >= 0x0600; shared/ws2def.h:211-212), IP_RECVECN 50 and IPV6_RECVECN 50
+("receive ECN codepoints in the IP/IPv6 header"; shared/ws2ipdef.h:165, 803, each next to IP_ECN/IPV6_ECN 50, the
+control-message type of the data received). mingw-w64 keeps the SOL_SOCKET options in winsock2.h, where the 0x3000
+range ends at SO_CONDITIONAL_ACCEPT 0x3002, and has IP_ECN and IPV6_ECN but not the RECVECN names in ws2ipdef.h.
+net/socket/tcp_socket_win.cc and udp_socket_win.cc set SO_RANDOMIZE_PORT (behind a feature); udp_socket_win.cc sets
+IP_RECVECN/IPV6_RECVECN to receive ECN marks and reads them back as IP_ECN/IPV6_ECN control messages. Each is added
+with the SDK's value next to its neighbour: SO_RANDOMIZE_PORT after SO_CONDITIONAL_ACCEPT under the SDK's condition,
+IP_RECVECN after IP_ECN, IPV6_RECVECN after IPV6_ECN.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/winsock2.h b/mingw-w64-headers/include/winsock2.h
+index 930616e..ec176a3 100644
+--- a/mingw-w64-headers/include/winsock2.h
++++ b/mingw-w64-headers/include/winsock2.h
+@@ -220,6 +220,9 @@ extern "C" {
+ 
+ #define PVD_CONFIG 0x3001
+ #define SO_CONDITIONAL_ACCEPT 0x3002
++#if _WIN32_WINNT >= 0x0600
++#define SO_RANDOMIZE_PORT 0x3005
++#endif
+ 
+ #define TCP_NODELAY 0x0001
+ 
+diff --git a/mingw-w64-headers/include/ws2ipdef.h b/mingw-w64-headers/include/ws2ipdef.h
+index b7a6482..0098db3 100644
+--- a/mingw-w64-headers/include/ws2ipdef.h
++++ b/mingw-w64-headers/include/ws2ipdef.h
+@@ -53,6 +53,7 @@ extern "C" {
+ #define IP_RECVTOS                40
+ #define IP_ORIGINAL_ARRIVAL_IF    47
+ #define IP_ECN                    50
++#define IP_RECVECN                50
+ #define IP_PKTINFO_EX             51
+ #define IP_WFP_REDIRECT_RECORDS   60
+ #define IP_WFP_REDIRECT_CONTEXT   70
+@@ -96,6 +97,7 @@ extern "C" {
+ #define IPV6_TCLASS               39
+ #define IPV6_RECVTCLASS           40
+ #define IPV6_ECN                  50
++#define IPV6_RECVECN              50
+ #define IPV6_PKTINFO_EX           51
+ #define IPV6_WFP_REDIRECT_RECORDS 60
+ #define IPV6_WFP_REDIRECT_CONTEXT 70

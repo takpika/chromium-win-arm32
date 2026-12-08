@@ -81,6 +81,8 @@
 #  - enclaveapi.h, which mingw-w64 does not have: the Windows SDK's (the toolchain package's 10.0.26100
 #    um/enclaveapi.h, sha256-checked), included by winbase.h as in the SDK (mingw-w64-winbase-enclaveapi.patch);
 #    chrome's processor_metrics.cc takes IsEnclaveTypeSupported's type from it (below).
+#  - mingw-w64-winsock-udp-socket-options.patch on the installed mingw-w64 headers: winsock2.h and ws2ipdef.h define
+#    SO_RANDOMIZE_PORT, IP_RECVECN and IPV6_RECVECN, as the Windows SDK's ws2def.h and ws2ipdef.h do (net's sockets).
 #  - mdmregistration.h, which mingw-w64 does not have: the Windows SDK's (the toolchain package's 10.0.26100
 #    um/mdmregistration.h, sha256-checked); base's win_util.cc includes it (below).
 #  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
@@ -279,6 +281,11 @@ for x in "" -DWIN32_LEAN_AND_MEAN; do
   "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -D_WIN32_WINNT=0x0A00 -DNTDDI_VERSION=NTDDI_WIN11_GE $x \
     -x c++ -fsyntax-only "$T/enc.c"
 done
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-winsock-udp-socket-options.patch"
+# The socket options are defined with the SDK's values and set as net's sockets set them.
+printf '#include <winsock2.h>\n#include <ws2tcpip.h>\nint f(SOCKET s) { BOOL v = TRUE; DWORD e = 1; return setsockopt(s, SOL_SOCKET, SO_RANDOMIZE_PORT, (const char *)&v, sizeof(v)) | setsockopt(s, IPPROTO_IP, IP_RECVECN, (const char *)&e, sizeof(e)) | setsockopt(s, IPPROTO_IPV6, IPV6_RECVECN, (const char *)&e, sizeof(e)); }\n_Static_assert(SO_RANDOMIZE_PORT == 0x3005 && IP_RECVECN == 50 && IPV6_RECVECN == 50, "");\n' > "$T/udp.c"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -D_WIN32_WINNT=0x0A00 -fsyntax-only "$T/udp.c"
 # What win_util.cc and cloud_ap_provider_win.cc use compiles with the Windows version Chromium's Windows compiles
 # use, with wincrypt.h before lm.h and without it (lmjoin.h's PCCERT_CONTEXT typedef).
 cat > "$T/aad.cc" <<'EOF'
