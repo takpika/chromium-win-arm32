@@ -1,0 +1,31 @@
+mingw-w64 headers: delayimp.h declares the delay-load hooks const unless DELAYIMP_INSECURE_WRITABLE_HOOKS, as
+Microsoft's does.
+
+Microsoft's delayimp.h (the toolchain package's VC 14.44 include/delayimp.h:125-141) declares __pfnDliNotifyHook2 and
+__pfnDliFailureHook2 const since Visual Studio 2015 Update 3, non-const only when DELAYIMP_INSECURE_WRITABLE_HOOKS is
+defined. Chromium links Microsoft's delay-load helper (build/config/BUILD.gn: delayimp.lib) and defines both hooks as
+`extern "C" const PfnDliHook` (chrome/common/win/delay_load_notify_hook.cc, delay_load_failure_hook.cc,
+chrome/app/delay_load_failure_hook_win.cc), which mingw-w64's non-const declarations reject as a redeclaration with a
+different type. The declarations get Microsoft's form; with DELAYIMP_INSECURE_WRITABLE_HOOKS they stay as before.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include), after
+mingw-w64-delayimp-include-guard.patch.
+
+diff --git a/mingw-w64-headers/include/delayimp.h b/mingw-w64-headers/include/delayimp.h
+index 968ced9..6318ecd 100644
+--- a/mingw-w64-headers/include/delayimp.h
++++ b/mingw-w64-headers/include/delayimp.h
+@@ -69,7 +69,13 @@ ExternC HRESULT WINAPI __HrLoadAllImportsForDll(LPCSTR szDll);
+ #endif
+ #define VcppException(sev,err) ((sev) | (FACILITY_VISUALCPP<<16) | err)
+ 
++/* const unless DELAYIMP_INSECURE_WRITABLE_HOOKS, as in Microsoft's delayimp.h (since Visual Studio 2015 Update 3). */
++#ifndef DELAYIMP_INSECURE_WRITABLE_HOOKS
++ExternC const PfnDliHook __pfnDliNotifyHook2;
++ExternC const PfnDliHook __pfnDliFailureHook2;
++#else
+ ExternC PfnDliHook __pfnDliNotifyHook2;
+ ExternC PfnDliHook __pfnDliFailureHook2;
++#endif
+ 
+ #endif /* _DELAYIMP_H_ */
