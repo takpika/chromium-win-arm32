@@ -687,6 +687,16 @@ config("static_crt") {
     # is 1 (C is unaffected: the overloads are C++ only).
     defines += [ "_CRT_SECURE_CPP_OVERLOAD_SECURE_NAMES=1" ]
 
+    # abseil keeps its per-thread identity in a POSIX thread-specific key
+    # (pthread_key_create/pthread_getspecific/pthread_setspecific) whenever
+    # __MINGW32__ is defined, assuming MinGW's winpthreads; the static CRT
+    # these images link has no pthreads. ABSL_FORCE_THREAD_IDENTITY_MODE, the
+    # override abseil provides (absl/base/internal/thread_identity.h), selects
+    # the C++11 thread_local mode it uses for every other Windows build. It is
+    # defined for every translation unit because the mode decides inline code
+    # in that header, which code outside abseil includes too.
+    defines += [ "ABSL_FORCE_THREAD_IDENTITY_MODE=2" ]
+
     # mingw-w64's stdio.h declares printf, sscanf, vfprintf, _snprintf, ...
     # as external functions; the UCRT defines them only as inline functions
     # in its own headers, and MSVC's legacy_stdio_definitions.lib provides
