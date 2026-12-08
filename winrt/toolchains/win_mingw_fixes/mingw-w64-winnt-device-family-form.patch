@@ -1,0 +1,30 @@
+mingw-w64 headers: winnt.h defines the device form values base/win uses (DEVICEFAMILYDEVICEFORM_UNKNOWN, _TABLET,
+_CONVERTIBLE, _DETACHABLE).
+
+The Windows SDK's winnt.h defines the DEVICEFAMILYDEVICEFORM_* values RtlGetDeviceFamilyInfoEnum returns, for
+NTDDI_VERSION >= NTDDI_WINTHRESHOLD in its desktop partition (um/winnt.h:25482, 25512-25518: UNKNOWN 0x0, TABLET 0x2,
+CONVERTIBLE 0x5, DETACHABLE 0x6). mingw-w64's winnt.h has none of them. base/win/win_util.cc
+(IsDeviceFormConvertible) compares the device form, which it gets from RtlGetDeviceFamilyInfoEnum through its own
+function pointer type, with these four. They are added with the SDK's values after RtlGetProductInfo, in mingw-w64's
+desktop partition block, under _WIN32_WINNT >= 0x0A00; nothing else of that family is used in the tree.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/winnt.h b/mingw-w64-headers/include/winnt.h
+index 63cf3ba..1487362 100644
+--- a/mingw-w64-headers/include/winnt.h
++++ b/mingw-w64-headers/include/winnt.h
+@@ -9496,6 +9496,13 @@ typedef DWORD (WINAPI *PRTL_RUN_ONCE_INIT_FN)(PRTL_RUN_ONCE, PVOID, PVOID *);
+ #if _WIN32_WINNT >= 0x0600 && !defined (__WIDL__)
+     NTSYSAPI BOOLEAN NTAPI RtlGetProductInfo (DWORD OSMajorVersion, DWORD OSMinorVersion, DWORD SpMajorVersion, DWORD SpMinorVersion, PDWORD ReturnedProductType);
+ #endif
++
++#if _WIN32_WINNT >= 0x0A00
++#define DEVICEFAMILYDEVICEFORM_UNKNOWN 0x00000000
++#define DEVICEFAMILYDEVICEFORM_TABLET 0x00000002
++#define DEVICEFAMILYDEVICEFORM_CONVERTIBLE 0x00000005
++#define DEVICEFAMILYDEVICEFORM_DETACHABLE 0x00000006
++#endif
+ #endif
+ 
+ #define RTL_UMS_VERSION (0x0100)

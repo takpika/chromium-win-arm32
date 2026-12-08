@@ -65,6 +65,12 @@
 #    WINCRYPT_USE_SYMBOL_PREFIX, as the Windows SDK's does (Chromium defines it to include BoringSSL with windows.h).
 #  - mingw-w64-corecrt-wio-share.patch on the installed mingw-w64 headers: corecrt_wio.h (io.h, wchar.h) includes
 #    share.h, as the UCRT's includes corecrt_share.h (base's file_util_win.cc uses _SH_DENYNO after <io.h>).
+#  - mingw-w64-lmjoin-aad-join-info.patch, mingw-w64-winnt-device-family-form.patch and
+#    mingw-w64-tpcshrd-tabletpenservice-property.patch on the installed mingw-w64 headers: the Azure AD join
+#    information API, the device form values and the tablet pen service property name the Windows SDK's lmjoin.h,
+#    winnt.h and tpcshrd.h have (base's win_util.cc, chrome's cloud_ap_provider_win.cc).
+#  - mdmregistration.h, which mingw-w64 does not have: the Windows SDK's (the toolchain package's 10.0.26100
+#    um/mdmregistration.h, sha256-checked); base's win_util.cc includes it (below).
 #  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
 #    an interface whose GUID is given by __declspec(uuid) or MIDL_INTERFACE is that GUID (guiddef.h's
 #    __mingw_uuidof primary is defined; rpcndr.h's MIDL_INTERFACE carries the uuid, as in the Windows SDK).
@@ -234,6 +240,37 @@ printf '#include <io.h>\nint m = _SH_DENYNO | _SH_DENYWR;\n' > "$T/shr1.c"
 printf '#include <wchar.h>\nint m = _SH_DENYNO | _SH_DENYRW;\n' > "$T/shr2.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/shr1.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/shr2.c"
+for p in lmjoin-aad-join-info winnt-device-family-form tpcshrd-tabletpenservice-property; do
+  patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-$p.patch"
+done
+# mdmregistration.h: the SDK's, found under the toolchain package (as winternl.h is) and checked.
+MDM=$(find "$SRC/third_party/depot_tools/win_toolchain" -ipath '*/include/10.0.26100.0/um/mdmregistration.h' | sort | head -n 1)
+echo "9ced99db4c56e2af8f8a77437ee1e657ce904f9383406e26e893f98d5dfd3233  $MDM" | sha256sum -c -
+cp "$MDM" "$OUT/generic-w64-mingw32/include/mdmregistration.h"
+# What win_util.cc and cloud_ap_provider_win.cc use compiles with the Windows version Chromium's Windows compiles
+# use, with wincrypt.h before lm.h and without it (lmjoin.h's PCCERT_CONTEXT typedef).
+cat > "$T/aad.cc" <<'EOF'
+#include <windows.h>
+#ifdef WITH_WINCRYPT
+#include <wincrypt.h>
+#endif
+#include <tchar.h>
+#include <lm.h>
+#include <mdmregistration.h>
+#include <tpcshrd.h>
+DSREG_JOIN_TYPE t = DSREG_WORKPLACE_JOIN;
+decltype(&::NetGetAadJoinInformation) g = nullptr;
+decltype(&::NetFreeAadJoinInformation) r = nullptr;
+decltype(&::IsDeviceRegisteredWithManagement) m = nullptr;
+LPWSTR f(PDSREG_JOIN_INFO i) { return i->joinType == DSREG_DEVICE_JOIN ? i->pszTenantId : i->pUserInfo->pszUserEmail; }
+DWORD d[] = { DEVICEFAMILYDEVICEFORM_UNKNOWN, DEVICEFAMILYDEVICEFORM_TABLET, DEVICEFAMILYDEVICEFORM_CONVERTIBLE,
+              DEVICEFAMILYDEVICEFORM_DETACHABLE };
+LPCTSTR p = MICROSOFT_TABLETPENSERVICE_PROPERTY;
+EOF
+for w in "" -DWITH_WINCRYPT; do
+  "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -D_WIN32_WINNT=0x0A00 -DNTDDI_VERSION=NTDDI_WIN11_GE \
+    -DUNICODE -D_UNICODE $w -fsyntax-only "$T/aad.cc"
+done
 # winternl.h: the SDK's, prefixed with an empty __kernel_entry (an annotation of the SDK's headers that mingw-w64
 # does not define). Chromium's own definitions of the NT types the SDK leaves out (sandbox/win/src/nt_internals.h's
 # FILE_RENAME_INFORMATION, ...) then compile next to it.

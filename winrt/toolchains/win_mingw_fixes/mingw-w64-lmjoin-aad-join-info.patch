@@ -1,0 +1,61 @@
+mingw-w64 headers: lmjoin.h declares the Azure AD join information API (DSREG_JOIN_TYPE, DSREG_USER_INFO,
+DSREG_JOIN_INFO, NetGetAadJoinInformation, NetFreeAadJoinInformation).
+
+The Windows SDK's lmjoin.h declares them for _WIN32_WINNT >= _WIN32_WINNT_WIN10 (um/lmjoin.h:61-109, 429-441),
+with a PCCERT_CONTEXT forward typedef when wincrypt.h has not been included (lmjoin.h:84-86, the same type as
+wincrypt.h's). mingw-w64's lmjoin.h has none of them. base/win/win_util.cc (through lm.h) uses DSREG_JOIN_TYPE and its
+values and takes NetGetAadJoinInformation's type with decltype; chrome's cloud_ap_provider_win.cc uses PDSREG_JOIN_INFO
+and the join information fields.
+They are added after NetEnumerateComputerNames with the SDK's members, values and parameter types, under
+_WIN32_WINNT >= 0x0A00; the PCCERT_CONTEXT typedef is guarded by mingw-w64's wincrypt.h include guard
+(__WINCRYPT_H__, the same name as the SDK's).
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/lmjoin.h b/mingw-w64-headers/include/lmjoin.h
+index 928dafc..94dd7c2 100644
+--- a/mingw-w64-headers/include/lmjoin.h
++++ b/mingw-w64-headers/include/lmjoin.h
+@@ -52,6 +52,42 @@ extern "C" {
+ 
+   NET_API_STATUS WINAPI NetEnumerateComputerNames(LPCWSTR Server,NET_COMPUTER_NAME_TYPE NameType,ULONG Reserved,PDWORD EntryCount,LPWSTR **ComputerNames);
+ 
++#if _WIN32_WINNT >= 0x0A00
++  typedef enum _DSREG_JOIN_TYPE {
++    DSREG_UNKNOWN_JOIN = 0,
++    DSREG_DEVICE_JOIN = 1,
++    DSREG_WORKPLACE_JOIN = 2
++  } DSREG_JOIN_TYPE,*PDSREG_JOIN_TYPE;
++
++  typedef struct _DSREG_USER_INFO {
++    LPWSTR pszUserEmail;
++    LPWSTR pszUserKeyId;
++    LPWSTR pszUserKeyName;
++  } DSREG_USER_INFO,*PDSREG_USER_INFO;
++
++#ifndef __WINCRYPT_H__
++  typedef const struct _CERT_CONTEXT *PCCERT_CONTEXT;
++#endif
++
++  typedef struct _DSREG_JOIN_INFO {
++    DSREG_JOIN_TYPE joinType;
++    PCCERT_CONTEXT pJoinCertificate;
++    LPWSTR pszDeviceId;
++    LPWSTR pszIdpDomain;
++    LPWSTR pszTenantId;
++    LPWSTR pszJoinUserEmail;
++    LPWSTR pszTenantDisplayName;
++    LPWSTR pszMdmEnrollmentUrl;
++    LPWSTR pszMdmTermsOfUseUrl;
++    LPWSTR pszMdmComplianceUrl;
++    LPWSTR pszUserSettingSyncUrl;
++    DSREG_USER_INFO *pUserInfo;
++  } DSREG_JOIN_INFO,*PDSREG_JOIN_INFO;
++
++  HRESULT WINAPI NetGetAadJoinInformation(LPCWSTR pcszTenantId,PDSREG_JOIN_INFO *ppJoinInfo);
++  VOID WINAPI NetFreeAadJoinInformation(PDSREG_JOIN_INFO pJoinInfo);
++#endif
++
+ #ifdef __cplusplus
+ }
+ #endif
