@@ -549,11 +549,17 @@ crashpad_static_library("util") {
       "win/xp_compat.h",
     ]
 
-    if (current_cpu != "arm64") {
+    if (current_cpu == "x86" || current_cpu == "x64") {
       sources += [
         "misc/capture_context_win.asm",
         "win/safe_terminate_process.asm",
       ]
+    } else if (current_cpu == "arm") {
+      # The x86/x64 .asm files do not assemble for 32-bit ARM; CaptureContext
+      # is a GNU-dialect .S for clang's integrated assembler, and
+      # safe_terminate_process.h defines SafeTerminateProcess inline for every
+      # CPU but x86.
+      sources += [ "misc/capture_context_win_arm.S" ]
     } else {
       # When building with clang, clang-cl is used as the assembler. Since
       # clang-cl recognizes a different assembly dialect than Microsoft’s
