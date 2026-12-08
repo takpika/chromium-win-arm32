@@ -92,6 +92,8 @@
 #    shared/mprapidef.h, sha256-checked), which mingw-w64's iprtrmib.h then includes instead of mprapi.h, as the SDK's
 #    does (mingw-w64-iprtrmib-mprapidef.patch; udpmib.h and tcpmib.h include the in6addr.h they use themselves), so
 #    <iphlpapi.h> no longer brings in RAS, OLE and the COM `interface` macro (net's network_interfaces_win.cc) (below).
+#  - mingw-w64-netlistmgr-import-ocidl.patch on the installed mingw-w64 headers: netlistmgr.idl/.h import ocidl, as
+#    the Windows SDK's do (net's network cost change notifier subscribes through IConnectionPoint).
 #  - mdmregistration.h, which mingw-w64 does not have: the Windows SDK's (the toolchain package's 10.0.26100
 #    um/mdmregistration.h, sha256-checked); base's win_util.cc includes it (below).
 #  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
@@ -315,6 +317,11 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 # IPv6 MIB rows and the MPR name lengths, and mprapi.h can follow them.
 printf '#include <winsock2.h>\n#include <iphlpapi.h>\n#ifdef interface\n#error interface is defined\n#endif\nint interface;\nMIB_UDP6ROW u; MIB_TCP6ROW t; WCHAR n[MAX_INTERFACE_NAME_LEN];\n#include <mprapi.h>\n' > "$T/ipm.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -D_WIN32_WINNT=0x0A00 -DWIN32_LEAN_AND_MEAN -fsyntax-only "$T/ipm.cc"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-netlistmgr-import-ocidl.patch"
+# <netlistmgr.h> alone declares the connection point interfaces its events are subscribed through.
+printf '#include <netlistmgr.h>\nHRESULT f(INetworkCostManager *m, IUnknown *sink, DWORD *cookie) { IConnectionPointContainer *c; IConnectionPoint *p; if (FAILED(m->QueryInterface(IID_IConnectionPointContainer, (void **)&c))) return E_FAIL; HRESULT h = c->FindConnectionPoint(IID_INetworkCostManagerEvents, &p); return SUCCEEDED(h) ? p->Advise(sink, cookie) : h; }\n' > "$T/nlm.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -D_WIN32_WINNT=0x0A00 -DWIN32_LEAN_AND_MEAN -fsyntax-only "$T/nlm.cc"
 # What win_util.cc and cloud_ap_provider_win.cc use compiles with the Windows version Chromium's Windows compiles
 # use, with wincrypt.h before lm.h and without it (lmjoin.h's PCCERT_CONTEXT typedef).
 cat > "$T/aad.cc" <<'EOF'
