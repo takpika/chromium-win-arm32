@@ -1,0 +1,23 @@
+mingw-w64 headers: combaseapi.h defines STDMETHOD_CHPE_PATCHABLE.
+
+The Windows SDK's combaseapi.h defines, for C++ interfaces, `STDMETHOD_CHPE_PATCHABLE(method)` =
+`virtual COM_DECLSPEC_NOTHROW DECLSPEC_CHPE_PATCHABLE HRESULT STDMETHODCALLTYPE method` (um/combaseapi.h:170).
+mingw-w64's combaseapi.h does not; its winnt.h already defines DECLSPEC_CHPE_PATCHABLE (hybrid_patchable for
+ARM64EC, empty otherwise), which this definition uses. The Windows SDK's WRL, which build_llvm_winrt.sh installs,
+declares Module's GetActivationFactory with STDMETHOD_CHPE_PATCHABLE (wrl/module.h:1163).
+It is added with the SDK's definition after STDMETHOD; nothing else changes.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/combaseapi.h b/mingw-w64-headers/include/combaseapi.h
+index fcfb848..c78c67f 100644
+--- a/mingw-w64-headers/include/combaseapi.h
++++ b/mingw-w64-headers/include/combaseapi.h
+@@ -51,6 +51,7 @@
+ #undef interface
+ #define interface __STRUCT__
+ #define STDMETHOD(method) virtual COM_DECLSPEC_NOTHROW HRESULT STDMETHODCALLTYPE method
++#define STDMETHOD_CHPE_PATCHABLE(method) virtual COM_DECLSPEC_NOTHROW DECLSPEC_CHPE_PATCHABLE HRESULT STDMETHODCALLTYPE method
+ #define STDMETHOD_(type, method) virtual COM_DECLSPEC_NOTHROW type STDMETHODCALLTYPE method
+ #define STDMETHODV(method) virtual COM_DECLSPEC_NOTHROW HRESULT STDMETHODVCALLTYPE method
+ #define STDMETHODV_(type, method) virtual COM_DECLSPEC_NOTHROW type STDMETHODVCALLTYPE method

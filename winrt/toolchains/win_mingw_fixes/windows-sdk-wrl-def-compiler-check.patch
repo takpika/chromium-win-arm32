@@ -1,0 +1,26 @@
+Windows SDK WRL (installed by build_llvm_winrt.sh): wrl/def.h's compiler-version check applies to MSVC only.
+
+The Windows SDK's wrl/def.h (10.0.26100, installed from the toolchain package, sha256-checked) stops every WRL
+translation unit with `#error WRL requires compiler version 16.00 or greater` when `_MSC_VER < 1600`. It tests the
+version of MSVC (16.00 = Visual Studio 2010, the first with the C++11 features WRL uses). This toolchain compiles for
+the windows-gnu environment, where clang does not define _MSC_VER even with the build's -fms-compatibility
+-fms-extensions -fmsc-version=1934 (clang defines it for the MSVC environment only), so the undefined name
+evaluates to 0 and the check fails although the compiler (clang 23, C++23) has everything it asks for. The condition becomes
+`defined(_MSC_VER) && _MSC_VER < 1600`: an old MSVC is still refused; nothing else in the file changes.
+
+Applied by build_llvm_winrt.sh to the installed wrl/def.h (-p1 from $OUT/generic-w64-mingw32/include). The file has
+CRLF line endings, kept here.
+
+diff --git a/wrl/def.h b/wrl/def.h
+index 78f0369..3efa6c8 100644
+--- a/wrl/def.h
++++ b/wrl/def.h
+@@ -29,7 +29,7 @@
+ 
+ 
+ // Minimal requirements for compiler
+-#if _MSC_VER < 1600
++#if defined(_MSC_VER) && _MSC_VER < 1600
+ #error WRL requires compiler version 16.00 or greater
+ #endif
+ 

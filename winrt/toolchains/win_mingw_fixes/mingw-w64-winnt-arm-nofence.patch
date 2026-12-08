@@ -1,0 +1,35 @@
+mingw-w64 headers: on 32-bit ARM, winnt.h defines InterlockedCompareExchangeNoFence and
+InterlockedCompareExchangePointerNoFence.
+
+The Windows SDK's winnt.h defines, for ARM, InterlockedCompareExchangeNoFence and InterlockedCompareExchangePointerNoFence
+(lines 4814, 4847: the _nf intrinsics, the operations without the memory barriers of the plain forms). mingw-w64's ARM
+block has the plain, Acquire and Release forms only. The Windows SDK's WRL, which build_llvm_winrt.sh installs,
+increments its reference counts with them in its _ARM_ case (wrl/implements.h:1529/1531:
+UnknownInterlockedCompareExchangeForIncrement for every RuntimeClass, ...PointerForIncrement for the reference count
+of WinRT classes with weak-reference support, lines 2338/2378).
+They are added next to their Release forms and, like every Acquire and Release form in this block, defined as the
+plain operation, which has the full barriers: a stronger ordering than the name asks for, so every NoFence use
+stays correct.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/winnt.h b/mingw-w64-headers/include/winnt.h
+index 013adca..63cf3ba 100644
+--- a/mingw-w64-headers/include/winnt.h
++++ b/mingw-w64-headers/include/winnt.h
+@@ -1964,6 +1964,7 @@ extern "C" {
+ #define InterlockedCompareExchange _InterlockedCompareExchange
+ #define InterlockedCompareExchangeAcquire InterlockedCompareExchange
+ #define InterlockedCompareExchangeRelease InterlockedCompareExchange
++#define InterlockedCompareExchangeNoFence InterlockedCompareExchange
+ 
+ #define InterlockedAnd64 _InterlockedAnd64
+ #define InterlockedAndAffinity InterlockedAnd64
+@@ -1984,6 +1985,7 @@ extern "C" {
+ #define InterlockedCompareExchangePointer _InterlockedCompareExchangePointer
+ #define InterlockedCompareExchangePointerAcquire _InterlockedCompareExchangePointer
+ #define InterlockedCompareExchangePointerRelease _InterlockedCompareExchangePointer
++#define InterlockedCompareExchangePointerNoFence _InterlockedCompareExchangePointer
+ 
+ #define YieldProcessor() __asm__ __volatile__("dmb ishst\n\tyield":::"memory")
+ #define MemoryBarrier() __asm__ __volatile__("dmb":::"memory")

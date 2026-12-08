@@ -1,0 +1,22 @@
+mingw-w64 headers: concurrencysal.h defines _Interlocked_operand_.
+
+The Windows SDK's concurrencysal.h (included by its sal.h, as mingw-w64's sal.h includes mingw-w64's) defines the
+concurrency annotation _Interlocked_operand_, empty outside code analysis (SDK shared/concurrencysal.h:293-294).
+mingw-w64's concurrencysal.h has the neighbouring _Interlocked_ but not it. The Windows SDK's WRL, which
+build_llvm_winrt.sh installs, annotates the parameter of wrl/implements.h's ReadULongPtrNoFence with it (lines 1939,
+1954, 1969, 1984: one variant per architecture). It is added, empty like the rest of the file, after _Interlocked_.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/concurrencysal.h b/mingw-w64-headers/include/concurrencysal.h
+index 1f3310a..08652e4 100644
+--- a/mingw-w64-headers/include/concurrencysal.h
++++ b/mingw-w64-headers/include/concurrencysal.h
+@@ -30,6 +30,7 @@
+ #define _Has_lock_kind_(kind)
+ #define _Has_lock_level_(level)
+ #define _Interlocked_
++#define _Interlocked_operand_
+ #define _Internal_lock_level_order_(a,b)
+ #define _Lock_level_order_(a,b)
+ #define _No_competing_thread_

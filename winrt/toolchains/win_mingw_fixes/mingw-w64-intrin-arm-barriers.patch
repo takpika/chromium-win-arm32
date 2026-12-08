@@ -1,0 +1,38 @@
+mingw-w64 headers: on 32-bit ARM, intrin.h defines the barrier types of __dmb, __dsb and __isb.
+
+MSVC's intrin.h, for ARM, includes armintr.h, which declares the enum _ARMINTR_BARRIER_TYPE of the barrier intrinsics'
+argument (_ARM_BARRIER_SY = 0xF ... _ARM_BARRIER_OSHST = 0x2; MSVC 14.44 include/armintr.h:522-533; clang's armintr.h
+has the same enum, but only when _MSC_VER is defined). mingw-w64's intrin.h does not have it (also not on mingw-w64
+master). The Windows SDK's WRL, which build_llvm_winrt.sh installs, orders a reference-count decrement with
+`__dmb(_ARM_BARRIER_ISH)` in its _ARM_ case (wrl/implements.h:1527, UnknownBarrierAfterInterlock); clang provides
+__dmb itself (a builtin, no declaration needed with Microsoft extensions).
+The enum is added for __arm__ with MSVC's names and values; nothing else changes.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/intrin.h b/mingw-w64-headers/include/intrin.h
+index 87ad933..f2ebe2b 100644
+--- a/mingw-w64-headers/include/intrin.h
++++ b/mingw-w64-headers/include/intrin.h
+@@ -231,6 +231,21 @@ _CRT_END_C_HEADER
+ 
+ _CRT_BEGIN_C_HEADER
+ 
++#if defined(__arm__)
++  /* The barrier types the __dmb, __dsb and __isb intrinsics take (32-bit ARM), with the names and values of MSVC's
++     armintr.h. */
++  typedef enum _tag_ARMINTR_BARRIER_TYPE {
++    _ARM_BARRIER_SY = 0xF,
++    _ARM_BARRIER_ST = 0xE,
++    _ARM_BARRIER_ISH = 0xB,
++    _ARM_BARRIER_ISHST = 0xA,
++    _ARM_BARRIER_NSH = 0x7,
++    _ARM_BARRIER_NSHST = 0x6,
++    _ARM_BARRIER_OSH = 0x3,
++    _ARM_BARRIER_OSHST = 0x2
++  } _ARMINTR_BARRIER_TYPE;
++#endif
++
+ #ifndef __CYGWIN__
+ 	/* Put all declarations potentially colliding with POSIX headers here.
+ 	   So far, Cygwin is the only POSIX system using this header file.

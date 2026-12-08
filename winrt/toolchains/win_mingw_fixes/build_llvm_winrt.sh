@@ -44,8 +44,6 @@
 #    as the Windows SDK's does (dawn's D3DError.h includes only <winerror.h>).
 #  - mingw-w64-d3d11-fence-flag-operators.patch on the installed mingw-w64 headers: D3D11_FENCE_FLAG gets
 #    DEFINE_ENUM_FLAG_OPERATORS, as in the Windows SDK (dawn's QueueD3D11.cpp combines the flags with |=).
-#  - mingw-w64-xaml-swapchainpanel.patch on the installed mingw-w64 headers: windows.ui.xaml.controls.h with the
-#    SwapChainPanel class and its interfaces, and the Windows.UI.Core types they use (dawn's Surface.cpp).
 #  - mingw-w64-xaml-media-dxinterop.patch on the installed mingw-w64 headers: windows.ui.xaml.media.dxinterop.h,
 #    the XAML DirectX interop interfaces (dawn's SwapChainD3D*.cpp hand swap chains to a SwapChainPanel with them).
 #  - mingw-w64-sal-annotations.patch on the installed mingw-w64 headers: sal.h defines _Ret_, _Ret_opt_ and the
@@ -69,6 +67,14 @@
 #    itself, written against the SDK's header, and collides with mingw-w64's (below).
 #  - TraceLoggingProvider.h, which mingw-w64 does not have: the Windows SDK's (the toolchain package's 10.0.26100
 #    shared/traceloggingprovider.h, sha256-checked), under the name V8's etw-provider-win.h includes (below).
+#  - Windows Runtime: the Windows SDK's headers (the toolchain package's 10.0.26100 winrt/*.h and its WRL, winrt/wrl,
+#    and um/restrictederrorinfo.h, which they include; every file sha256-checked against
+#    windows-sdk-winrt-headers.sha256) instead of mingw-w64's, which are WIDL-generated from Wine's IDL and do not mix
+#    with the SDK's MIDL-generated ones Chromium is written against (include guards, namespaces); mingw-w64's WRL is
+#    partial (no implements.h, event.h, ftm.h, async.h). windows-sdk-wrl-def-compiler-check.patch on the SDK's
+#    wrl/def.h, and the declarations the SDK's headers use that mingw-w64's C runtime and Win32 headers lack, each a
+#    mingw-w64-*.patch on the installed headers: concurrencysal-interlocked-operand, winnt-arm-nofence,
+#    intrin-arm-barriers, stdmethod-chpe-patchable, winerror-winrt-codes (below).
 #  - shlobj_core.h, which mingw-w64 does not have: the Windows SDK split most of shlobj.h into it, mingw-w64's
 #    shlobj.h still holds everything; it includes mingw-w64's shlobj.h (below).
 #  - lib/clang/23/lib/windows/atls.lib: Microsoft's 32-bit ARM ATL runtime (the toolchain package's atls.lib)
@@ -154,13 +160,6 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 printf '#include <windows.h>\n#include <d3d11_3.h>\nvoid f(D3D11_FENCE_FLAG &x) { x |= D3D11_FENCE_FLAG_NON_MONITORED; }\n' > "$T/ff.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/ff.cc"
 patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
-  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-xaml-swapchainpanel.patch"
-# ISwapChainPanel is queried by its IID and CreateCoreIndependentInputSource is callable, in C++ and in C.
-printf '#include <windows.h>\n#include <windows.ui.xaml.controls.h>\nusing namespace ABI::Windows::UI;\nHRESULT f(IUnknown *u, Core::ICoreInputSourceBase **s) { Xaml::Controls::ISwapChainPanel *p;\n  HRESULT hr = u->QueryInterface(IID_PPV_ARGS(&p)); if (FAILED(hr)) return hr;\n  return p->CreateCoreIndependentInputSource(Core::CoreInputDeviceTypes_Mouse, s); }\n' > "$T/scp.cc"
-"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/scp.cc"
-printf '#define COBJMACROS\n#include <windows.h>\n#include <windows.ui.xaml.controls.h>\nconst IID *i = &IID___x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel;\n' > "$T/scp.c"
-"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/scp.c"
-patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
   < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-xaml-media-dxinterop.patch"
 # ISwapChainPanelNative hands a swap chain over and ISurfaceImageSourceNativeWithD2D takes a REFRECT, in C++;
 # the IIDs are declared for C.
@@ -219,6 +218,71 @@ echo "c4f717fe5180302bf85c846db5e493deb67d9a0bda9288002cf86731d174cb3f  $TLG" | 
 cp "$TLG" "$OUT/generic-w64-mingw32/include/TraceLoggingProvider.h"
 printf '#include <windows.h>\n#include <TraceLoggingProvider.h>\nTRACELOGGING_DEFINE_PROVIDER(p, "p", (0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xa, 0xb));\nvoid f() { TraceLoggingRegister(p); TraceLoggingWrite(p, "e", TraceLoggingInt32(1, "v")); TraceLoggingUnregister(p); }\n' > "$T/tlg.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fsyntax-only "$T/tlg.cc"
+# Windows Runtime: the SDK's headers. First the declarations they use that mingw-w64's headers lack (each patch names
+# its users).
+for p in concurrencysal-interlocked-operand winnt-arm-nofence intrin-arm-barriers stdmethod-chpe-patchable winerror-winrt-codes; do
+  patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-$p.patch"
+done
+# Then the SDK files, found under the toolchain package (as winternl.h is), checked against the manifest and copied
+# over mingw-w64's (winrt/x.h and um/x.h to x.h, winrt/wrl/... to wrl/...; mingw-w64's partial wrl/ is replaced).
+SDKINC=$(dirname "$(dirname "$(find "$SRC/third_party/depot_tools/win_toolchain" -ipath '*/include/10.0.26100.0/winrt/roapi.h' | sort | head -n 1)")")
+M=$SRC/winrt/toolchains/win_mingw_fixes/windows-sdk-winrt-headers.sha256
+I=$OUT/generic-w64-mingw32/include
+(cd "$SDKINC" && sha256sum --quiet -c "$M")
+rm -rf "$I/wrl"
+while read -r sha f; do
+  mkdir -p "$I/$(dirname "${f#*/}")"
+  cp "$SDKINC/$f" "$I/${f#*/}"
+done < "$M"
+patch -d "$I" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/windows-sdk-wrl-def-compiler-check.patch"
+# A classic COM class and a WinRT class (RuntimeClass, Make, ComPtr; the latter's weak-reference counting), an
+# in-process Module, an event source and the async/FTM headers compile
+# for 32-bit ARM with the Microsoft-mode flags and Windows version Chromium's Windows compiles use (build/config/win).
+# The build sees the mingw-w64 include directory case-insensitively (winrt/ci/build.sh); the SDK headers include names
+# in Windows' spelling (<WinString.h>, "AsyncInfo.h", ...), which the check gets as forwarders in its own directory:
+# one per such name the installed SDK files include whose lower-case file the directory has.
+mkdir -p "$T/ci"
+while read -r sha f; do printf '%s\n' "$I/${f#*/}"; done < "$M" | xargs sed -n 's/^#include [<"]\([^>"]*[A-Z][^>"]*\)[>"].*/\1/p' |
+  tr -d '\r' | sort -u | while read -r n; do
+  l=$(printf %s "$n" | tr A-Z a-z)
+  if [ -e "$I/$l" ] && [ ! -e "$I/$n" ]; then mkdir -p "$T/ci/$(dirname "$n")"; printf '#include <%s>\n' "$l" > "$T/ci/$n"; fi
+done
+cat > "$T/wrl.cc" <<'EOF'
+#include <windows.h>
+#include <wrl/client.h>
+#include <wrl/implements.h>
+#include <wrl/module.h>
+#include <wrl/event.h>
+#include <wrl/ftm.h>
+#include <wrl/async.h>
+#include <wrl/wrappers/corewrappers.h>
+#include <windows.foundation.collections.h>
+using namespace Microsoft::WRL;
+struct __declspec(uuid("1b9a49f6-6b6e-4a2c-9a3c-3f4f6e0d1c2b")) IProbe : IUnknown { virtual HRESULT STDMETHODCALLTYPE Run() = 0; };
+class Probe : public RuntimeClass<RuntimeClassFlags<ClassicCom>, IProbe, FtmBase> {
+ public: HRESULT STDMETHODCALLTYPE Run() override { return S_OK; }
+};
+struct __declspec(uuid("2c3f8a1e-5d4b-4c6a-8e9f-0a1b2c3d4e5f")) IWinProbe : IInspectable { virtual HRESULT STDMETHODCALLTYPE Run() = 0; };
+class WinProbe : public RuntimeClass<IWinProbe> {
+  InspectableClass(L"Probe.WinProbe", BaseTrust)
+ public: HRESULT STDMETHODCALLTYPE Run() override { return S_OK; }
+};
+HRESULT f() { ComPtr<IProbe> p = Make<Probe>(); ComPtr<IWinProbe> w = Make<WinProbe>(); Module<InProc>::GetModule();
+  return p && w ? p->Run() | w->Run() : E_FAIL; }
+EOF
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fms-compatibility -fgnuc-version=4.2.1 -std=c++20 \
+  -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNTDDI_VERSION=NTDDI_WIN11_GE -I "$T/ci" -fsyntax-only "$T/wrl.cc"
+# The SDK's windows.ui.xaml.controls.h and windows.ui.core.h replace mingw-w64-xaml-swapchainpanel.patch's (dawn's
+# Surface.cpp): ISwapChainPanel is queried by its IID and CreateCoreIndependentInputSource is callable, in C++ and in C,
+# with the same flags, after #undef GetCurrentTime as dawn's windows_with_undefs.h does (winbase.h's
+# GetCurrentTime() macro would otherwise expand in IStoryboard::GetCurrentTime of the SDK's
+# windows.ui.xaml.media.animation.h).
+printf '#include <windows.h>\n#undef GetCurrentTime\n#include <windows.ui.xaml.controls.h>\nusing namespace ABI::Windows::UI;\nHRESULT f(IUnknown *u, Core::ICoreInputSourceBase **s) { Xaml::Controls::ISwapChainPanel *p;\n  HRESULT hr = u->QueryInterface(IID_PPV_ARGS(&p)); if (FAILED(hr)) return hr;\n  return p->CreateCoreIndependentInputSource(Core::CoreInputDeviceTypes_Mouse, s); }\n' > "$T/scp.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fms-compatibility -fgnuc-version=4.2.1 -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNTDDI_VERSION=NTDDI_WIN11_GE \
+  -I "$T/ci" -fsyntax-only "$T/scp.cc"
+printf '#define COBJMACROS\n#include <windows.h>\n#undef GetCurrentTime\n#include <windows.ui.xaml.controls.h>\nconst IID *i = &IID___x_ABI_CWindows_CUI_CXaml_CControls_CISwapChainPanel;\n' > "$T/scp.c"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fms-compatibility -fgnuc-version=4.2.1 -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNTDDI_VERSION=NTDDI_WIN11_GE \
+  -I "$T/ci" -fsyntax-only "$T/scp.c"
 # shlobj_core.h: mingw-w64's complete shlobj.h (the SDK's shlobj.h includes shlobj_core.h; mingw-w64 has one header).
 printf '/* shlobj_core.h (build_llvm_winrt.sh): mingw-w64 has no shlobj_core.h; its shlobj.h holds what the Windows\n   SDK splits into shlobj_core.h. */\n#include <shlobj.h>\n' > "$OUT/generic-w64-mingw32/include/shlobj_core.h"
 printf '#include <windows.h>\n#include <shlobj_core.h>\nHRESULT (STDAPICALLTYPE *f)(REFKNOWNFOLDERID, DWORD, HANDLE, PWSTR *) = SHGetKnownFolderPath;\nCMINVOKECOMMANDINFO c;\n' > "$T/shc.c"
