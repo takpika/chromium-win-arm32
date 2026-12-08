@@ -34,6 +34,9 @@
 #  - both rebuilt with llvm-coff-weak-alias-local-aliasee.patch: in the bitcode symbol table a COFF weak alias to
 #    a local aliasee (clang's thread_local init function _ZTH* of an inline/template variable) is a weak
 #    definition, so a ThinLTO link resolves it (llvm-project issue 134725).
+#  - clang rebuilt with clang-gxx-rtti-rtti-data.patch: __GXX_RTTI, the GNU-mode "RTTI is usable" macro, is
+#    defined only with RTTI data, as _CPPRTTI is in Microsoft mode, so clang-cl's /GR- (no RTTI data, where typeid
+#    and dynamic_cast do not work) reads as RTTI off for windows-gnu too (googletest, abseil, protobuf, ANGLE).
 #  - mingw-w64-delayimp-include-guard.patch on the installed mingw-w64 headers: delayimp.h gets the include
 #    guard it lacks (Microsoft's has one), so a translation unit can include it twice (base/win/pe_image.*).
 #  - mingw-w64-delayimp-const-hooks.patch on the installed mingw-w64 headers: delayimp.h declares the delay-load
@@ -437,6 +440,7 @@ patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-wi
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-gnu-security-cookie.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-gnu-associative-unwind.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-coff-weak-alias-local-aliasee.patch"
+patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/clang-gxx-rtti-rtti-data.patch"
 SR=$SRC/build/linux/debian_bullseye_$SYSROOT_ARCH-sysroot
 HF="--target=$A-linux-gnu --sysroot=$SR"
 mkdir -p "$BUILD"
@@ -485,6 +489,15 @@ cmp "$T/cc1.armv7-w64-windows-gnu" "$T/cc1.armv7-pc-windows-msvc"
 if "$BUILD/bin/clang-cl" --target=armv7-w64-windows-gnu --no-default-config /c "$T/cl.cc" -### 2>&1 | grep -q '"-std='; then
   echo "clang-cl implied a C++ standard without /std:" >&2; exit 1
 fi
+# With Chromium's win-arm32 flags, /GR- predefines neither __GXX_RTTI nor _CPPRTTI (as for windows-msvc), /GR
+# predefines __GXX_RTTI; the GCC driver's default still predefines it.
+printf 'int x;\n' > "$T/rt.cc"
+G="--target=armv7-w64-windows-gnu --no-default-config -fms-extensions -fms-compatibility -fgnuc-version=4.2.1"
+if "$BUILD/bin/clang-cl" $G /GR- /E /clang:-dM "$T/rt.cc" | grep -qE '#define (__GXX_RTTI|_CPPRTTI) '; then
+  echo "/GR- still predefines an RTTI macro" >&2; exit 1
+fi
+"$BUILD/bin/clang-cl" $G /GR /E /clang:-dM "$T/rt.cc" | grep -q '#define __GXX_RTTI '
+"$BUILD/bin/clang++" --target=armv7-w64-windows-gnu --no-default-config -E -dM "$T/rt.cc" | grep -q '#define __GXX_RTTI '
 # lld-link /lib archives thumbv7 (win-arm32 ThinLTO) bitcode as ARMNT.
 printf 'int v = 1;\n' > "$T/v.c"
 "$BUILD/bin/clang" --target=armv7-w64-windows-gnu -flto=thin -c "$T/v.c" -o "$T/v.o"

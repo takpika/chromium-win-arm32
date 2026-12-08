@@ -1,0 +1,32 @@
+clang: define __GXX_RTTI only with RTTI data, as _CPPRTTI.
+
+clang predefines __GXX_RTTI, GCC's "RTTI is enabled" macro, whenever the GNU compatibility macros are on
+(-fgnuc-version) and the language has RTTI (clang/lib/Frontend/InitPreprocessor.cpp). clang-cl's /GR- does not turn
+the language's RTTI off; it passes -fno-rtti-data (clang/lib/Driver/ToolChains/Clang.cpp), under which typeid and
+dynamic_cast of polymorphic types do not work (clang warns, -Wrtti). Microsoft mode's macro follows that: _CPPRTTI is
+defined only with RTTI data (clang/lib/Basic/Targets/OSTargets.cpp, addVisualCDefines). This port compiles Chromium
+with clang-cl for armv7-w64-windows-gnu and -fgnuc-version=4.2.1 (build/config/win/BUILD.gn), so with /GR- code that
+detects RTTI through __GXX_RTTI when _MSC_VER is undefined (googletest's gtest-port.h, abseil's config.h, protobuf's
+port_def.inc, ANGLE's angletypes.h) concludes RTTI is on, uses dynamic_cast and stops on -Wrtti under -Werror. The
+same code built for windows-msvc sees neither macro under /GR-.
+__GXX_RTTI now also requires RTTI data. Only -fno-rtti-data changes anything, and only clang-cl's /GR- sets it: the
+GCC driver's -frtti/-fno-rtti and every non-clang-cl compile predefine the macro as before.
+
+Applied by build_llvm_winrt.sh to the llvm-project source before clang is built (-p1).
+
+diff --git a/clang/lib/Frontend/InitPreprocessor.cpp b/clang/lib/Frontend/InitPreprocessor.cpp
+index 65b065d..4b0ac48 100644
+--- a/clang/lib/Frontend/InitPreprocessor.cpp
++++ b/clang/lib/Frontend/InitPreprocessor.cpp
+@@ -1020,7 +1020,10 @@ static void InitializePredefinedMacros(const TargetInfo &TI,
+ 
+   if (!LangOpts.MSVCCompat && LangOpts.Exceptions)
+     Builder.defineMacro("__EXCEPTIONS");
+-  if (LangOpts.GNUCVersion && LangOpts.RTTI)
++  // Without RTTI data (clang-cl's /GR-), typeid and dynamic_cast of polymorphic
++  // types do not work (-Wrtti); __GXX_RTTI then stays undefined, as _CPPRTTI
++  // does in Microsoft mode.
++  if (LangOpts.GNUCVersion && LangOpts.RTTI && LangOpts.RTTIData)
+     Builder.defineMacro("__GXX_RTTI");
+ 
+   if (CGOpts.hasSjLjExceptions())
