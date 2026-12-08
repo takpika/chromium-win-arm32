@@ -65,6 +65,9 @@
 #  - winternl.h: the Windows SDK's (the toolchain package's 10.0.26100 um/winternl.h, sha256-checked) instead of
 #    mingw-w64's, which declares far more of the NT API; Chromium (sandbox nt_internals.h, base) defines that part
 #    itself, written against the SDK's header, and collides with mingw-w64's (below).
+#  - threads.h, which mingw-w64 does not have: MSVC's (the toolchain package's VC 14.44 include/threads.h,
+#    sha256-checked), the header of the C11 threads implementation the images link, the static vcruntime (libvcruntime.lib,
+#    brought in by libcmt.lib); pthreadpool includes it on Windows (below).
 #  - TraceLoggingProvider.h, which mingw-w64 does not have: the Windows SDK's (the toolchain package's 10.0.26100
 #    shared/traceloggingprovider.h, sha256-checked), under the name V8's etw-provider-win.h includes (below).
 #  - Windows Runtime: the Windows SDK's headers (the toolchain package's 10.0.26100 winrt/*.h and its WRL, winrt/wrl,
@@ -218,6 +221,20 @@ echo "c4f717fe5180302bf85c846db5e493deb67d9a0bda9288002cf86731d174cb3f  $TLG" | 
 cp "$TLG" "$OUT/generic-w64-mingw32/include/TraceLoggingProvider.h"
 printf '#include <windows.h>\n#include <TraceLoggingProvider.h>\nTRACELOGGING_DEFINE_PROVIDER(p, "p", (0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xa, 0xb));\nvoid f() { TraceLoggingRegister(p); TraceLoggingWrite(p, "e", TraceLoggingInt32(1, "v")); TraceLoggingUnregister(p); }\n' > "$T/tlg.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fsyntax-only "$T/tlg.cc"
+# threads.h: MSVC's. Its first include, MSVC's vcruntime.h (mingw-w64 has none), is dropped: what the header takes from
+# it - the SAL annotations and _CRT_BEGIN/END_C_HEADER - comes from the sal.h before it and from its own next include,
+# corecrt.h. The UCRT macros it wraps itself in (_UCRT_DISABLED_WARNINGS for MSVC's #pragma warning, clang's
+# diagnostic push/pop) are defined empty around it. The C11 threads API then compiles in C and C++.
+THREADS=$(find "$SRC/third_party/depot_tools/win_toolchain" -ipath '*/vc/tools/msvc/14.44.17.14/include/threads.h' | sort | head -n 1)
+echo "c5ff7e0ef7b0edb042e24a87a71216cbeceaa99e2d366cebac36d2f970a212d5  $THREADS" | sha256sum -c -
+{ printf '#include <sal.h>\n#define _UCRT_DISABLED_WARNINGS\n#define _UCRT_DISABLE_CLANG_WARNINGS\n#define _UCRT_RESTORE_CLANG_WARNINGS\n'
+  grep -v -x -F -e '#include <vcruntime.h>' -e "$(printf '#include <vcruntime.h>\r')" "$THREADS"
+  printf '#undef _UCRT_DISABLED_WARNINGS\n#undef _UCRT_DISABLE_CLANG_WARNINGS\n#undef _UCRT_RESTORE_CLANG_WARNINGS\n'
+} > "$OUT/generic-w64-mingw32/include/threads.h"
+[ "$(grep -c vcruntime "$OUT/generic-w64-mingw32/include/threads.h")" = 0 ]
+printf '#include <threads.h>\nstatic int run(void *a) { (void)a; return 0; }\nint f(void) { mtx_t m; cnd_t c; thrd_t t; once_flag o = ONCE_FLAG_INIT; (void)o; mtx_init(&m, mtx_plain); cnd_init(&c); if (thrd_create(&t, run, 0) != thrd_success) return 1; mtx_lock(&m); cnd_signal(&c); mtx_unlock(&m); return thrd_join(t, 0); }\n' > "$T/thr.c"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/thr.c"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only -x c++ "$T/thr.c"
 # Windows Runtime: the SDK's headers. First the declarations they use that mingw-w64's headers lack (each patch names
 # its users).
 for p in concurrencysal-interlocked-operand winnt-arm-nofence intrin-arm-barriers stdmethod-chpe-patchable winerror-winrt-codes; do
