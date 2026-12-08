@@ -1,0 +1,56 @@
+mingw-w64 headers: iprtrmib.h includes mprapidef.h instead of mprapi.h, as the Windows SDK's does; udpmib.h and tcpmib.h
+include the in6addr.h they use.
+
+The Windows SDK's iprtrmib.h (shared/iprtrmib.h:42) includes mprapidef.h, which defines only the seven MPR name lengths
+(MAX_INTERFACE_NAME_LEN, ...; it includes lmcons.h); the IP helper MIB headers use nothing else of MPR. mingw-w64's
+iprtrmib.h includes all of mprapi.h for them, which pulls in ras.h -> naptypes.h -> rpc.h and ole2.h -> objbase.h ->
+combaseapi.h, so <iphlpapi.h> defines the COM `interface` macro (rpc.h, combaseapi.h) and declares RAS and OLE.
+net/base/network_interfaces_win.cc includes <iphlpapi.h> (WIN32_LEAN_AND_MEAN) and names a variable `interface`,
+which the macro turns into a syntax error; with the SDK's headers nothing on that path defines the macro. iprtrmib.h now
+includes mprapidef.h (the SDK's, installed by build_llvm_winrt.sh); mprapi.h defines the same seven macros with the same
+values, so code that includes both is unaffected. mingw-w64's udpmib.h and tcpmib.h use IN6_ADDR unconditionally (the
+SDK's guard those rows with _WS2IPDEF_) and got its definition only through that chain; each now includes in6addr.h
+itself. No other name the IP helper headers use comes from mprapi.h.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include), after it installs
+mprapidef.h.
+
+diff --git a/mingw-w64-headers/include/iprtrmib.h b/mingw-w64-headers/include/iprtrmib.h
+index 65ca264..ed75d6c 100644
+--- a/mingw-w64-headers/include/iprtrmib.h
++++ b/mingw-w64-headers/include/iprtrmib.h
+@@ -9,7 +9,7 @@
+ #include <winapifamily.h>
+ #if WINAPI_FAMILY_PARTITION (WINAPI_PARTITION_DESKTOP)
+ 
+-#include <mprapi.h>
++#include <mprapidef.h>
+ #include <ipmib.h>
+ #include <ipifcons.h>
+ #include <udpmib.h>
+diff --git a/mingw-w64-headers/include/tcpmib.h b/mingw-w64-headers/include/tcpmib.h
+index 4afcbe5..329dee7 100644
+--- a/mingw-w64-headers/include/tcpmib.h
++++ b/mingw-w64-headers/include/tcpmib.h
+@@ -6,6 +6,8 @@
+ #ifndef _INC_TCPMIB
+ #define _INC_TCPMIB
+ 
++#include <in6addr.h>
++
+ #ifndef ANY_SIZE
+ #define ANY_SIZE 1
+ #endif
+diff --git a/mingw-w64-headers/include/udpmib.h b/mingw-w64-headers/include/udpmib.h
+index e94f54b..2f48327 100644
+--- a/mingw-w64-headers/include/udpmib.h
++++ b/mingw-w64-headers/include/udpmib.h
+@@ -6,6 +6,8 @@
+ #ifndef _INC_UDPMIB
+ #define _INC_UDPMIB
+ 
++#include <in6addr.h>
++
+ #ifndef ANY_SIZE
+ #define ANY_SIZE 1
+ #endif

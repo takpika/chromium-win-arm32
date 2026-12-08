@@ -88,6 +88,10 @@
 #  - mingw-w64-netioapi-connectivity-hint.patch on the installed mingw-w64 headers: nldef.h defines the network
 #    connectivity hint types and netioapi.h declares GetNetworkConnectivityHint, as the Windows SDK's do (net's
 #    change notifier, the updater's network fetcher).
+#  - mprapidef.h, which mingw-w64 does not have: the Windows SDK's (the toolchain package's 10.0.26100
+#    shared/mprapidef.h, sha256-checked), which mingw-w64's iprtrmib.h then includes instead of mprapi.h, as the SDK's
+#    does (mingw-w64-iprtrmib-mprapidef.patch; udpmib.h and tcpmib.h include the in6addr.h they use themselves), so
+#    <iphlpapi.h> no longer brings in RAS, OLE and the COM `interface` macro (net's network_interfaces_win.cc) (below).
 #  - mdmregistration.h, which mingw-w64 does not have: the Windows SDK's (the toolchain package's 10.0.26100
 #    um/mdmregistration.h, sha256-checked); base's win_util.cc includes it (below).
 #  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
@@ -301,6 +305,16 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 # The connectivity hint is declared through <iphlpapi.h> and read as net's change notifier reads it.
 printf '#include <winsock2.h>\n#include <iphlpapi.h>\nint f(void) { NL_NETWORK_CONNECTIVITY_HINT h = {0}; h.ConnectivityCost = NetworkConnectivityCostHintUnknown; if (GetNetworkConnectivityHint(&h) != NO_ERROR) return -1; return h.ConnectivityLevel == NetworkConnectivityLevelHintConstrainedInternetAccess || h.Roaming; }\n' > "$T/nch.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -D_WIN32_WINNT=0x0A00 -fsyntax-only "$T/nch.c"
+# mprapidef.h: the SDK's, found and checked as mdmregistration.h is; iprtrmib.h includes it instead of mprapi.h.
+MPD=$(find "$SRC/third_party/depot_tools/win_toolchain" -ipath '*/include/10.0.26100.0/shared/mprapidef.h' | sort | head -n 1)
+echo "afd5b586425eaaf3fbcebd228bbc26cc38c3f41c189f7cc872c6a6fbbfce054c  $MPD" | sha256sum -c -
+cp "$MPD" "$OUT/generic-w64-mingw32/include/mprapidef.h"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-iprtrmib-mprapidef.patch"
+# With WIN32_LEAN_AND_MEAN, <winsock2.h> + <iphlpapi.h> leave `interface` undefined (as with the SDK), still give the
+# IPv6 MIB rows and the MPR name lengths, and mprapi.h can follow them.
+printf '#include <winsock2.h>\n#include <iphlpapi.h>\n#ifdef interface\n#error interface is defined\n#endif\nint interface;\nMIB_UDP6ROW u; MIB_TCP6ROW t; WCHAR n[MAX_INTERFACE_NAME_LEN];\n#include <mprapi.h>\n' > "$T/ipm.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -D_WIN32_WINNT=0x0A00 -DWIN32_LEAN_AND_MEAN -fsyntax-only "$T/ipm.cc"
 # What win_util.cc and cloud_ap_provider_win.cc use compiles with the Windows version Chromium's Windows compiles
 # use, with wincrypt.h before lm.h and without it (lmjoin.h's PCCERT_CONTEXT typedef).
 cat > "$T/aad.cc" <<'EOF'
