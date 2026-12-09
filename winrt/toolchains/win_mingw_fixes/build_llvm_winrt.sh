@@ -479,7 +479,10 @@ printf '#include <windows.h>\n#include <shlobj_core.h>\nHRESULT (STDAPICALLTYPE 
 # yvals_core.h only wraps it (#include_next). The C++ library here is libc++, whose <version> defines them.
 printf '/* yvals_core.h (build_llvm_winrt.sh): the Microsoft C++ library'"'"'s core header, which the ATL headers include for\n   the standard library'"'"'s feature-test macros (cstringt.h: __cpp_lib_three_way_comparison). This toolchain'"'"'s\n   C++ library is libc++, whose <version> defines them. */\n#ifdef __cplusplus\n#include <version>\n#endif\n' > "$OUT/generic-w64-mingw32/include/yvals_core.h"
 printf '#include <yvals_core.h>\n#ifndef __cpp_lib_three_way_comparison\n#error no feature-test macros\n#endif\n#include <compare>\nstatic_assert((1 <=> 2) < 0);\n' > "$T/yv.cc"
+# Chromium's libc++ __config_site leaves the hardening mode to the build (build/config/compiler/BUILD.gn defines
+# _LIBCPP_HARDENING_MODE; EXTENSIVE with use_safe_libcxx, as this build has); without it <version> stops with #error.
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fms-compatibility -fgnuc-version=4.2.1 -std=c++20 \
+  -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE \
   -nostdinc++ -isystem "$SRC/third_party/libc++/src/include" -isystem "$SRC/buildtools/third_party/libc++" -fsyntax-only "$T/yv.cc"
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
