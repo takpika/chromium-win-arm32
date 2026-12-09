@@ -105,7 +105,7 @@ uintptr_t StackPointerFromContext(const NativeCPUContext& context) {
   return context.Esp;
 #elif defined(ARCH_CPU_X86_64)
   return context.Rsp;
-#elif defined(ARCH_CPU_ARM64)
+#elif defined(ARCH_CPU_ARM64) || defined(ARCH_CPU_ARMEL)
   return context.Sp;
 #endif
 }
