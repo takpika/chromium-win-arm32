@@ -1,0 +1,64 @@
+For llvm-project 23.1.5. 32-bit ARM windows-gnu does not combine a sin and a cos of one argument into a sincos/sincosf
+call: win-arm32 images link Microsoft's static C runtime, which defines sin/cos/sinf/cosf and no sincos family, so
+those calls were left undefined at the link (libGLESv2.dll: sincosf from ANGLE's Mat4::Rotate after LTO). The choice
+is made per target triple in RuntimeLibcalls (hasSinCos, which is true for every GNU environment), so it also holds
+for the code lld generates for ThinLTO. windows-msvc already keeps the two calls.
+Test: ARM/Windows/sincos-gnu.ll (thumbv7-windows-gnu and, as the reference, thumbv7-windows-msvc) checks that f32 and
+f64 call sinf/cosf and sin/cos and nothing named sincos.
+--- a/llvm/include/llvm/IR/RuntimeLibcalls.h
++++ b/llvm/include/llvm/IR/RuntimeLibcalls.h
+@@ -232,6 +232,12 @@
+ 
+   /// Return true if the target has sincosf/sincos/sincosl functions
+   static bool hasSinCos(const Triple &TT) {
++    // Not 32-bit ARM windows-gnu here: its objects are linked with the
++    // Microsoft C runtime, which has no sincos family. (A link against
++    // MinGW's own ARM32 runtime, whose libmingwex has them, is not supported
++    // by this toolchain.)
++    if (TT.isWindowsGNUEnvironment() && (TT.isARM() || TT.isThumb()))
++      return false;
+     return TT.isGNUEnvironment() || TT.isOSFuchsia() || TT.isAndroid();
+   }
+ 
+--- /dev/null
++++ b/llvm/test/CodeGen/ARM/Windows/sincos-gnu.ll
+@@ -0,0 +1,39 @@
++; RUN: llc -mtriple=thumbv7-windows-gnu < %s -o - | FileCheck %s
++; RUN: llc -mtriple=thumbv7-windows-msvc < %s -o - | FileCheck %s
++
++; 32-bit ARM windows-gnu objects are linked with the Microsoft C runtime, which
++; has no sincos/sincosf: a sin and a cos of one argument stay two calls, as for
++; windows-msvc.
++
++define void @f32(float %x, ptr %s, ptr %c) {
++entry:
++  %sin = call float @llvm.sin.f32(float %x)
++  %cos = call float @llvm.cos.f32(float %x)
++  store float %sin, ptr %s
++  store float %cos, ptr %c
++  ret void
++}
++
++define void @f64(double %x, ptr %s, ptr %c) {
++entry:
++  %sin = call double @llvm.sin.f64(double %x)
++  %cos = call double @llvm.cos.f64(double %x)
++  store double %sin, ptr %s
++  store double %cos, ptr %c
++  ret void
++}
++
++declare float @llvm.sin.f32(float)
++declare float @llvm.cos.f32(float)
++declare double @llvm.sin.f64(double)
++declare double @llvm.cos.f64(double)
++
++; CHECK-LABEL: f32:
++; CHECK-NOT: sincos
++; CHECK-DAG: bl {{sinf$}}
++; CHECK-DAG: bl {{cosf$}}
++; CHECK-LABEL: f64:
++; CHECK-NOT: sincos
++; CHECK-DAG: bl {{sin$}}
++; CHECK-DAG: bl {{cos$}}
++; CHECK-NOT: sincos

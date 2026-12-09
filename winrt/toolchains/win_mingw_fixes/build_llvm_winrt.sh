@@ -28,6 +28,9 @@
 #  - both rebuilt with llvm-arm-windows-gnu-security-cookie.patch: /GS on 32-bit ARM windows-gnu uses the
 #    Microsoft C runtime's __security_cookie/__security_check_cookie (defined and initialized by the static CRT
 #    the images link), as windows-msvc does, instead of the GCC __stack_chk_guard/__stack_chk_fail.
+#  - both rebuilt with llvm-arm-windows-gnu-sincos.patch: 32-bit ARM windows-gnu keeps a sin and a cos of one
+#    argument as two calls instead of one sincos/sincosf call (also in lld's ThinLTO code generation): the
+#    Microsoft C runtime the images link has no sincos family.
 #  - both rebuilt with llvm-arm-windows-gnu-associative-unwind.patch: the unwind tables (.pdata/.xdata) of a
 #    function in a COMDAT are COMDAT sections associative with it, as for windows-msvc, so that lld in its
 #    default mode keeps them (GNU-style .pdata$<fn> sections are tied to their functions only in MinGW mode).
@@ -504,6 +507,7 @@ patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-lib-th
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-coff-gnu-init-array.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-stack-guard.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-gnu-security-cookie.patch"
+patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-gnu-sincos.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-gnu-associative-unwind.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-coff-weak-alias-local-aliasee.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/clang-gxx-rtti-rtti-data.patch"
