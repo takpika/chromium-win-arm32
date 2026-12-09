@@ -63,6 +63,8 @@ TEST_F(SystemSnapshotWinTest, GetCPUArchitecture) {
   EXPECT_EQ(cpu_architecture, kCPUArchitectureX86_64);
 #elif defined(ARCH_CPU_ARM64)
   EXPECT_EQ(cpu_architecture, kCPUArchitectureARM64);
+#elif defined(ARCH_CPU_ARMEL)
+  EXPECT_EQ(cpu_architecture, kCPUArchitectureARM);
 #else
 #error Unsupported Windows Arch
 #endif
@@ -76,7 +78,7 @@ TEST_F(SystemSnapshotWinTest, CPUVendor) {
   std::string cpu_vendor = system_snapshot().CPUVendor();
 #if defined(ARCH_CPU_X86_FAMILY)
   EXPECT_TRUE(cpu_vendor == "GenuineIntel" || cpu_vendor == "AuthenticAMD");
-#elif defined(ARCH_CPU_ARM64)
+#elif defined(ARCH_CPU_ARM64) || defined(ARCH_CPU_ARMEL)
   EXPECT_FALSE(cpu_vendor.empty());
 #else
 #error Unsupported Windows Arch
