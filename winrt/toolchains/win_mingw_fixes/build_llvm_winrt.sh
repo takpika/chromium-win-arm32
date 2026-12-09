@@ -120,6 +120,8 @@
 #    wrl/def.h, and the declarations the SDK's headers use that mingw-w64's C runtime and Win32 headers lack, each a
 #    mingw-w64-*.patch on the installed headers: concurrencysal-interlocked-operand, winnt-arm-nofence,
 #    intrin-arm-barriers, stdmethod-chpe-patchable, winerror-winrt-codes (below).
+#  - yvals_core.h, which mingw-w64 does not have: the Microsoft C++ library's core header, which the ATL headers
+#    include for the standard library's feature-test macros; it includes libc++'s <version> (below).
 #  - shlobj_core.h, which mingw-w64 does not have: the Windows SDK split most of shlobj.h into it, mingw-w64's
 #    shlobj.h still holds everything; it includes mingw-w64's shlobj.h (below).
 #  - lib/clang/23/lib/windows/atls.lib: Microsoft's 32-bit ARM ATL runtime (the toolchain package's atls.lib)
@@ -465,6 +467,13 @@ printf '#define COBJMACROS\n#include <windows.h>\n#undef GetCurrentTime\n#includ
 printf '/* shlobj_core.h (build_llvm_winrt.sh): mingw-w64 has no shlobj_core.h; its shlobj.h holds what the Windows\n   SDK splits into shlobj_core.h. */\n#include <shlobj.h>\n' > "$OUT/generic-w64-mingw32/include/shlobj_core.h"
 printf '#include <windows.h>\n#include <shlobj_core.h>\nHRESULT (STDAPICALLTYPE *f)(REFKNOWNFOLDERID, DWORD, HANDLE, PWSTR *) = SHGetKnownFolderPath;\nCMINVOKECOMMANDINFO c;\n' > "$T/shc.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/shc.c"
+# yvals_core.h: the ATL headers include the Microsoft C++ library's core header for the standard library's
+# feature-test macros (atlmfc/include/cstringt.h: __cpp_lib_three_way_comparison, then <compare>); clang's own
+# yvals_core.h only wraps it (#include_next). The C++ library here is libc++, whose <version> defines them.
+printf '/* yvals_core.h (build_llvm_winrt.sh): the Microsoft C++ library'"'"'s core header, which the ATL headers include for\n   the standard library'"'"'s feature-test macros (cstringt.h: __cpp_lib_three_way_comparison). This toolchain'"'"'s\n   C++ library is libc++, whose <version> defines them. */\n#ifdef __cplusplus\n#include <version>\n#endif\n' > "$OUT/generic-w64-mingw32/include/yvals_core.h"
+printf '#include <yvals_core.h>\n#ifndef __cpp_lib_three_way_comparison\n#error no feature-test macros\n#endif\n#include <compare>\nstatic_assert((1 <=> 2) < 0);\n' > "$T/yv.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fms-compatibility -fgnuc-version=4.2.1 -std=c++20 \
+  -nostdinc++ -isystem "$SRC/third_party/libc++/src/include" -isystem "$SRC/buildtools/third_party/libc++" -fsyntax-only "$T/yv.cc"
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
 # toolchain's (the build host's CPU), the V8 snapshot toolchain's (v8/gni/snapshot_toolchain.gni: 32-bit ARM Linux,
