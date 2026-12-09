@@ -142,7 +142,9 @@ bool ApplyProcessMitigationsToCurrentProcess(MitigationFlags starting_flags,
     applied_flags |= MITIGATION_HARDEN_TOKEN_IL_POLICY;
   }
 
-#if !defined(_WIN64)  // DEP is always enabled on 64-bit.
+// DEP is always enabled on 64-bit and on 32-bit ARM, where
+// SetProcessDEPPolicy fails with ERROR_NOT_SUPPORTED.
+#if defined(ARCH_CPU_X86)
   if (flags & MITIGATION_DEP) {
     DWORD dep_flags = PROCESS_DEP_ENABLE;
 
@@ -381,14 +383,15 @@ void ConvertProcessMitigationsToPolicy(MitigationFlags flags,
   *policy_value_1 = 0;
   *policy_value_2 = 0;
 
-#if defined(_WIN64) || defined(_M_IX86)
+#if defined(_WIN64) || defined(_M_IX86) || defined(ARCH_CPU_ARMEL)
   *size = sizeof(*policy_flags);
 #else
 #error This platform is not supported.
 #endif
 
-// DEP and SEHOP are not valid for 64-bit Windows
-#if !defined(_WIN64)
+// DEP and SEHOP are valid only for 32-bit x86 (DEP is always enabled for
+// 64-bit and 32-bit ARM processes).
+#if defined(ARCH_CPU_X86)
   if (flags & MITIGATION_DEP) {
     *policy_value_1 |= PROCESS_CREATION_MITIGATION_POLICY_DEP_ENABLE;
     if (!(flags & MITIGATION_DEP_NO_ATL_THUNK))
