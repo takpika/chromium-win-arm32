@@ -44,6 +44,8 @@
 #    guard it lacks (Microsoft's has one), so a translation unit can include it twice (base/win/pe_image.*).
 #  - mingw-w64-delayimp-const-hooks.patch on the installed mingw-w64 headers: delayimp.h declares the delay-load
 #    hooks const unless DELAYIMP_INSECURE_WRITABLE_HOOKS, as Microsoft's does (chrome/common/win's hook definitions).
+#  - mingw-w64-wcsnlen-s-static-inline.patch on the installed mingw-w64 headers: wcsnlen_s is static __inline, as in
+#    the UCRT, so clang's libc-call check (Chromium's unsafe-buffers warnings) does not report it as a C library call.
 #  - mingw-w64-stat-msvcrt.patch on the installed mingw-w64 headers: POSIX stat/fstat/wstat redirect to the
 #    Microsoft CRT's _stat64i32 etc. (the static CRT the images link), not to mingw-w64 runtime wrappers.
 #  - mingw-w64-dxprogrammablecapture.patch on the installed mingw-w64 headers: dxprogrammablecapture.h,
@@ -161,6 +163,11 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 printf '#include <windows.h>\n#include <delayimp.h>\nstatic FARPROC WINAPI h(unsigned n, PDelayLoadInfo i) { (void)n; (void)i; return 0; }\n#ifdef DELAYIMP_INSECURE_WRITABLE_HOOKS\nextern "C" PfnDliHook __pfnDliNotifyHook2 = h;\n#else\nextern "C" const PfnDliHook __pfnDliNotifyHook2 = h;\nextern "C" const PfnDliHook __pfnDliFailureHook2 = h;\n#endif\n' > "$T/dlh.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/dlh.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -DDELAYIMP_INSECURE_WRITABLE_HOOKS -fsyntax-only "$T/dlh.cc"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-wcsnlen-s-static-inline.patch"
+# wcsnlen_s has internal linkage, as the UCRT's: a call is not reported by -Wunsafe-buffer-usage-in-libc-call.
+printf '#include <wchar.h>\nsize_t f(const wchar_t *s) { return wcsnlen_s(s, 4); }\n' > "$T/wn.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -Wunsafe-buffer-usage-in-libc-call -Werror -fsyntax-only "$T/wn.cc"
 patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
   < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-stat-msvcrt.patch"
 # struct stat has the layout of the CRT structure each redirect now names, in the four configurations

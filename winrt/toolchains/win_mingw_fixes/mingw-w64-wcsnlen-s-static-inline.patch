@@ -1,0 +1,25 @@
+mingw-w64 headers: wcsnlen_s is defined static __inline, as in the Microsoft UCRT.
+
+The UCRT's corecrt_wstring.h (Windows SDK 10.0.26100.0 ucrt/corecrt_wstring.h:159) defines wcsnlen_s
+`static __inline size_t __CRTDECL wcsnlen_s(...)`; mingw-w64's defines it as a non-static __forceinline function. The
+win-arm32 images link the UCRT (static), which has no out-of-line wcsnlen_s, so only the inline definition is ever
+used either way. The difference shows in clang's -Wunsafe-buffer-usage-in-libc-call (Chromium's unsafe-buffers checks):
+it only treats functions with external linkage as C library functions (UnsafeBufferUsage.cpp: FunctionDecl::isGlobal()),
+so mingw-w64's wcsnlen_s is reported as an unsafe C library call where the UCRT's is not
+(ui/display/win/display_config_helper.h, ui/base/ime/win/on_screen_keyboard_display_manager_tab_tip.cc).
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/corecrt_wstring.h b/mingw-w64-headers/include/corecrt_wstring.h
+index 4d6dfb4..04b2f48 100644
+--- a/mingw-w64-headers/include/corecrt_wstring.h
++++ b/mingw-w64-headers/include/corecrt_wstring.h
+@@ -127,7 +127,7 @@ _CRT_BEGIN_C_HEADER
+   _CRTIMP errno_t __cdecl _wcsnset_s_l(wchar_t *_Str,size_t _SizeInChars,wchar_t _Val, size_t _Count,_locale_t _Locale);
+   __DEFINE_CPP_OVERLOAD_SECURE_FUNC_0_3(errno_t, _wcsnset_s_l, wchar_t, _Str, wchar_t, _Val, size_t, _Count, _locale_t, _Locale)
+ 
+-  __forceinline size_t __cdecl wcsnlen_s(const wchar_t * _src, size_t _count) {
++  static __inline size_t __cdecl wcsnlen_s(const wchar_t * _src, size_t _count) {
+     return _src ? wcsnlen(_src, _count) : 0;
+   }
+ 
