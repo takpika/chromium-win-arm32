@@ -118,6 +118,7 @@ compat_target("compat") {
 
   if (crashpad_is_win) {
     sources += [
+      "win/dbghelp.h",
       "win/getopt.h",
       "win/strings.cc",
       "win/strings.h",
