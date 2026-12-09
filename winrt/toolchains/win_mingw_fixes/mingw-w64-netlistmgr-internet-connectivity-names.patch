@@ -1,0 +1,43 @@
+mingw-w64 headers: netlistmgr.idl/netlistmgr.h define NA_InternetConnectivityV4 and NA_InternetConnectivityV6.
+
+The Windows SDK's netlistmgr.idl defines the names of the network property-bag values the Network List Manager reports
+(cpp_quote, um/netlistmgr.idl:64-76), among them NA_InternetConnectivityV4 and NA_InternetConnectivityV6
+(L"NA_InternetConnectivityV4"/L"NA_InternetConnectivityV6"), whose values are NLM_INTERNET_CONNECTIVITY flags.
+mingw-w64's netlistmgr.idl has the NLM_INTERNET_CONNECTIVITY enumeration but none of the property names.
+components/security_interstitials/content/captive_portal_helper_win.cc reads both properties to detect a captive
+portal (NLM_INTERNET_CONNECTIVITY_WEBHIJACK). The two definitions are added with the SDK's values as cpp_quote lines
+after NLM_INTERNET_CONNECTIVITY, and netlistmgr.h is regenerated with WIDL 11.20 (the installed header regenerates
+byte for byte from the .idl as it stands before this patch, after mingw-w64-netlistmgr-import-ocidl.patch); the
+regeneration's only change is the two #define lines. The SDK's other NA_* names are used nowhere in the tree and are
+not added.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include), after
+mingw-w64-netlistmgr-import-ocidl.patch.
+
+diff --git a/mingw-w64-headers/include/netlistmgr.h b/mingw-w64-headers/include/netlistmgr.h
+index beab129..dcc5173 100644
+--- a/mingw-w64-headers/include/netlistmgr.h
++++ b/mingw-w64-headers/include/netlistmgr.h
+@@ -207,6 +207,8 @@ typedef enum NLM_INTERNET_CONNECTIVITY {
+     NLM_INTERNET_CONNECTIVITY_PROXIED = 0x2,
+     NLM_INTERNET_CONNECTIVITY_CORPORATE = 0x4
+ } NLM_INTERNET_CONNECTIVITY;
++#define NA_InternetConnectivityV4 L"NA_InternetConnectivityV4"
++#define NA_InternetConnectivityV6 L"NA_InternetConnectivityV6"
+ typedef enum NLM_CONNECTIVITY {
+     NLM_CONNECTIVITY_DISCONNECTED = 0x0,
+     NLM_CONNECTIVITY_IPV4_NOTRAFFIC = 0x1,
+diff --git a/mingw-w64-headers/include/netlistmgr.idl b/mingw-w64-headers/include/netlistmgr.idl
+index 87cb6d2..9c00358 100644
+--- a/mingw-w64-headers/include/netlistmgr.idl
++++ b/mingw-w64-headers/include/netlistmgr.idl
+@@ -48,6 +48,9 @@ typedef [v1_enum] enum NLM_INTERNET_CONNECTIVITY
+     NLM_INTERNET_CONNECTIVITY_CORPORATE = 0x04
+ } NLM_INTERNET_CONNECTIVITY;
+ 
++cpp_quote("#define NA_InternetConnectivityV4 L\"NA_InternetConnectivityV4\"")
++cpp_quote("#define NA_InternetConnectivityV6 L\"NA_InternetConnectivityV6\"")
++
+ typedef [v1_enum] enum NLM_CONNECTIVITY
+ {
+     NLM_CONNECTIVITY_DISCONNECTED      = 0x0000,

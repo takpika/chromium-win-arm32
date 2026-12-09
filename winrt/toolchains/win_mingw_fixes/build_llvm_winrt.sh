@@ -94,6 +94,8 @@
 #    <iphlpapi.h> no longer brings in RAS, OLE and the COM `interface` macro (net's network_interfaces_win.cc) (below).
 #  - mingw-w64-netlistmgr-import-ocidl.patch on the installed mingw-w64 headers: netlistmgr.idl/.h import ocidl, as
 #    the Windows SDK's do (net's network cost change notifier subscribes through IConnectionPoint).
+#  - mingw-w64-netlistmgr-internet-connectivity-names.patch on the installed mingw-w64 headers: netlistmgr.idl/.h
+#    define NA_InternetConnectivityV4/V6, as the Windows SDK's do (the captive portal helper).
 #  - mdmregistration.h, which mingw-w64 does not have: the Windows SDK's (the toolchain package's 10.0.26100
 #    um/mdmregistration.h, sha256-checked); base's win_util.cc includes it (below).
 #  - mingw-w64-uuidof-declspec.patch on the installed mingw-w64 headers: with Microsoft extensions, __uuidof of
@@ -322,6 +324,11 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 # <netlistmgr.h> alone declares the connection point interfaces its events are subscribed through.
 printf '#include <netlistmgr.h>\nHRESULT f(INetworkCostManager *m, IUnknown *sink, DWORD *cookie) { IConnectionPointContainer *c; IConnectionPoint *p; if (FAILED(m->QueryInterface(IID_IConnectionPointContainer, (void **)&c))) return E_FAIL; HRESULT h = c->FindConnectionPoint(IID_INetworkCostManagerEvents, &p); return SUCCEEDED(h) ? p->Advise(sink, cookie) : h; }\n' > "$T/nlm.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -D_WIN32_WINNT=0x0A00 -DWIN32_LEAN_AND_MEAN -fsyntax-only "$T/nlm.cc"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-netlistmgr-internet-connectivity-names.patch"
+# The property names are defined with the SDK's values and read as the captive portal helper reads them.
+printf '#include <netlistmgr.h>\nbool f(IPropertyBag *b) { VARIANT v; VariantInit(&v); return SUCCEEDED(b->Read(NA_InternetConnectivityV4, &v, nullptr)) && (v.lVal & NLM_INTERNET_CONNECTIVITY_WEBHIJACK) && SUCCEEDED(b->Read(NA_InternetConnectivityV6, &v, nullptr)); }\nstatic_assert(sizeof(NA_InternetConnectivityV4) == sizeof(L"NA_InternetConnectivityV4"), "");\n' > "$T/nai.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -D_WIN32_WINNT=0x0A00 -DWIN32_LEAN_AND_MEAN -fsyntax-only "$T/nai.cc"
 # What win_util.cc and cloud_ap_provider_win.cc use compiles with the Windows version Chromium's Windows compiles
 # use, with wincrypt.h before lm.h and without it (lmjoin.h's PCCERT_CONTEXT typedef).
 cat > "$T/aad.cc" <<'EOF'
