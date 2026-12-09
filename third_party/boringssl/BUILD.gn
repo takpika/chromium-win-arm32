@@ -115,10 +115,13 @@ if (enable_rust) {
   }
 }
 
-if (is_msan) {
+if (is_msan || (is_win && current_cpu == "arm")) {
   # MSan instrumentation is incompatible with assembly optimizations.
   # BoringSSL's GAS-compatible assembly knows how to detect MSan, but the NASM
   # assembly does not, so we check for MSan explicitly.
+  # BoringSSL has no 32-bit ARM assembly for Windows: its 32-bit ARM files are
+  # ELF only (each is wrapped in an __ELF__ check), while its C code calls
+  # their functions unless OPENSSL_NO_ASM is defined.
   source_set("boringssl_asm") {
     visibility = [ ":*" ]
     public_configs = [ ":no_asm_config" ]
