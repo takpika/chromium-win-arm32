@@ -49,6 +49,12 @@ class StartupInformationHelper {
 
   // Will one or more jobs be associated via the wrapped StartupInformation.
   bool HasJobsToAssociate() { return !job_handle_list_.empty(); }
+  // Jobs that PROC_THREAD_ATTRIBUTE_JOB_LIST could not carry because this
+  // version of Windows does not support it (Windows 8.1); the caller assigns
+  // the target to them with AssignProcessToJobObject while it is suspended.
+  const std::vector<HANDLE>& GetJobsToAssignAfterCreation() const {
+    return jobs_to_assign_after_creation_;
+  }
   // Have handles been provided for secure inheritance?
   bool ShouldInheritHandles() { return inherit_handles_; }
 
@@ -99,6 +105,7 @@ class StartupInformationHelper {
   DWORD all_applications_package_policy_ = 0;
   std::vector<HANDLE> inherited_handle_list_;
   std::vector<HANDLE> job_handle_list_;
+  std::vector<HANDLE> jobs_to_assign_after_creation_;
   std::unique_ptr<SecurityCapabilities> security_capabilities_;
 };
 }  // namespace sandbox

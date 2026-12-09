@@ -82,6 +82,18 @@ bool IsRunning32bitEmulatedOnArm64() {
 #endif  // defined(ARCH_CPU_X86)
 }
 
+// Windows 8.1 on 32-bit ARM (Windows RT) fails CreateProcess with
+// ERROR_INVALID_PARAMETER whenever PROC_THREAD_ATTRIBUTE_MITIGATION_POLICY is
+// given, whatever its value or size; Windows 11 on ARM runs 32-bit ARM
+// processes with it.
+bool IsMitigationPolicyAttributeUnsupported() {
+#if defined(ARCH_CPU_ARMEL)
+  return base::win::GetVersion() < base::win::Version::WIN10;
+#else
+  return false;
+#endif
+}
+
 bool SetProcessMitigationPolicyInternal(PROCESS_MITIGATION_POLICY policy,
                                         PVOID lpBuffer,
                                         SIZE_T dwLength) {
@@ -389,6 +401,12 @@ void ConvertProcessMitigationsToPolicy(MitigationFlags flags,
 #error This platform is not supported.
 #endif
 
+  // No creation attribute there: FilterPostStartupProcessMitigations hands
+  // these mitigations to the target, which applies them after startup.
+  if (IsMitigationPolicyAttributeUnsupported()) {
+    return;
+  }
+
 // DEP and SEHOP are valid only for 32-bit x86 (DEP is always enabled for
 // 64-bit and 32-bit ARM processes).
 #if defined(ARCH_CPU_X86)
@@ -575,7 +593,23 @@ void ConvertProcessMitigationsToComponentFilter(MitigationFlags flags,
 }
 
 MitigationFlags FilterPostStartupProcessMitigations(MitigationFlags flags) {
-  return flags & (MITIGATION_BOTTOM_UP_ASLR | MITIGATION_DLL_SEARCH_ORDER);
+  MitigationFlags post_startup =
+      flags & (MITIGATION_BOTTOM_UP_ASLR | MITIGATION_DLL_SEARCH_ORDER);
+  if (IsMitigationPolicyAttributeUnsupported()) {
+    // The mitigations that can be set after startup are applied then, as for
+    // an AppContainer before Windows 10 RS5
+    // (ConfigBase::AddAppContainerProfile). Left out: ASLR, because 32-bit ARM
+    // processes already have forced relocation, bottom-up randomization and
+    // no stripped images, and setting the ASLR policy again fails with
+    // ERROR_ACCESS_DENIED; the non-system font policy, which Windows 8.1 does
+    // not have (ERROR_INVALID_PARAMETER) and which is applied before the
+    // version checks of ApplyProcessMitigationsToCurrentProcess.
+    post_startup |=
+        flags & GetAllowedPostStartupProcessMitigations() &
+        ~(MITIGATION_RELOCATE_IMAGE | MITIGATION_RELOCATE_IMAGE_REQUIRED |
+          MITIGATION_BOTTOM_UP_ASLR | MITIGATION_NONSYSTEM_FONT_DISABLE);
+  }
+  return post_startup;
 }
 
 bool ApplyProcessMitigationsToSuspendedProcess(HANDLE process,

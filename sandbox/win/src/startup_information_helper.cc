@@ -175,7 +175,12 @@ bool StartupInformationHelper::BuildStartupInformation() {
     if (!startup_info_.UpdateProcThreadAttribute(
             PROC_THREAD_ATTRIBUTE_JOB_LIST, &job_handle_list_[0],
             sizeof(HANDLE) * job_handle_list_.size())) {
-      return false;
+      // Windows 8.1 has no job-list attribute: the jobs are assigned after
+      // the target is created suspended (GetJobsToAssignAfterCreation).
+      if (::GetLastError() != ERROR_NOT_SUPPORTED) {
+        return false;
+      }
+      jobs_to_assign_after_creation_ = job_handle_list_;
     }
     expected_attributes--;
   }

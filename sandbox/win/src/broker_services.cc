@@ -293,6 +293,17 @@ ResultCode CreateSandboxProcess(
   }
 
   process_info.Set(temp_process_info);
+  // Jobs the startup information could not carry are assigned while the
+  // target is still suspended (Windows 8.1, see
+  // StartupInformationHelper::GetJobsToAssignAfterCreation).
+  for (HANDLE job : startup_info_helper->GetJobsToAssignAfterCreation()) {
+    if (!::AssignProcessToJobObject(job, process_info.process_handle())) {
+      win_error = ::GetLastError();
+      ::TerminateProcess(process_info.process_handle(), 0);
+      return SBOX_ERROR_ASSIGN_PROCESS_TO_JOB_OBJECT;
+    }
+  }
+
   // Change the token of the main thread of the new process for the
   // impersonation token with more rights. This allows the target to start;
   // otherwise it will crash too early for us to help.
