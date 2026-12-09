@@ -258,6 +258,16 @@ template("rust_bindgen_generator") {
       args += win_toolchain_data.include_flags_imsvc_list
     }
 
+    if (is_win && current_cpu == "arm") {
+      # win-arm32 compiles for armv7-w64-windows-gnu (//build/config/win), for
+      # which clang's MinGW driver finds llvm-mingw's system headers
+      # (<clang_base_path>/armv7-w64-mingw32/include) relative to the clang
+      # binary. libclang is loaded from the Rust toolchain, so pass that
+      # llvm-mingw root as the sysroot: the search list is then the compiler's.
+      args +=
+          [ "/clang:--sysroot=" + rebase_path(clang_base_path, root_build_dir) ]
+    }
+
     # Passes C comments through as rustdoc attributes.
     if (is_win) {
       args += [ "/clang:-fparse-all-comments" ]
