@@ -11,6 +11,7 @@
 #include <array>
 
 #include "base/logging.h"
+#include "build/build_config.h"
 
 namespace media {
 
@@ -21,6 +22,8 @@ constexpr std::array<std::wstring_view, 1> kArchSubDirs = {L"x64"};
 constexpr std::array<std::wstring_view, 2> kArchSubDirs = {L"x86", L"win32"};
 #elif defined(_M_ARM64)
 constexpr std::array<std::wstring_view, 1> kArchSubDirs = {L"arm64"};
+#elif defined(ARCH_CPU_ARMEL)
+constexpr std::array<std::wstring_view, 1> kArchSubDirs = {L"arm"};
 #else
 #error Unsupported processor type.
 #endif
