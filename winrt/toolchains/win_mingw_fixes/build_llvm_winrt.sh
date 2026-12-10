@@ -50,6 +50,8 @@
 #    static __inline with the UCRT's definition, so the libc-call check does not report it either.
 #  - mingw-w64-cryptuiapi-include-prsht.patch on the installed mingw-w64 headers: cryptuiapi.h includes prsht.h,
 #    as the SDK's does (its structures use prsht.h's types).
+#  - mingw-w64-sspi-no-ntsecapi.patch on the installed mingw-w64 headers: sspi.h does not include ntsecapi.h, as the
+#    SDK's does not (through <security.h> it made UNICODE_STRING and STRING ntsecapi.h's LSA aliases).
 #  - mingw-w64-stat-msvcrt.patch on the installed mingw-w64 headers: POSIX stat/fstat/wstat redirect to the
 #    Microsoft CRT's _stat64i32 etc. (the static CRT the images link), not to mingw-w64 runtime wrappers.
 #  - mingw-w64-dxprogrammablecapture.patch on the installed mingw-w64 headers: dxprogrammablecapture.h,
@@ -196,6 +198,14 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 printf '#include <windows.h>\n#include <cryptuiapi.h>\nCRYPTUI_VIEWCERTIFICATE_STRUCTW s;\n' > "$T/cu.c"
 for l in c c++; do
   "$OUT/bin/clang" --target=armv7-w64-windows-gnu -x $l -DWIN32_LEAN_AND_MEAN -fsyntax-only "$T/cu.c"
+done
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-sspi-no-ntsecapi.patch"
+# <security.h> leaves UNICODE_STRING to the includer, as the SDK's: base/win/win_util.h's declaration of it as a
+# struct _UNICODE_STRING (the SDK's winternl.h's) compiles with it.
+printf '#include <windows.h>\ntypedef struct _UNICODE_STRING UNICODE_STRING;\n#define SECURITY_WIN32\n#include <security.h>\n' > "$T/ss.c"
+for l in c c++; do
+  "$OUT/bin/clang" --target=armv7-w64-windows-gnu -x $l -fsyntax-only "$T/ss.c"
 done
 patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
   < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-stat-msvcrt.patch"

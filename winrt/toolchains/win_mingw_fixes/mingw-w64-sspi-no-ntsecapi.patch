@@ -1,0 +1,28 @@
+mingw-w64 headers: sspi.h does not include ntsecapi.h, as the Windows SDK's does not.
+
+mingw-w64's sspi.h (and upstream mingw-w64's as of 2026-12-11) includes ntsecapi.h; the Windows SDK's sspi.h
+(10.0.26100, shared/sspi.h) includes only sdkddkver.h and winapifamily.h. Without _NTDEF_, ntsecapi.h declares
+UNICODE_STRING and STRING as aliases of LSA_UNICODE_STRING and LSA_STRING, so through <security.h> they become the LSA
+types in every file that includes it, where with the SDK they are the struct _UNICODE_STRING / struct _STRING of
+winternl.h (this toolchain installs the SDK's winternl.h). Chromium declares them that way: base/win/win_util.h
+forward-declares `typedef struct _UNICODE_STRING UNICODE_STRING;`, and base/win/ntsecapi_shim.h includes <winternl.h>,
+then defines _NTDEF_ before <ntsecapi.h> so that its aliases are skipped. With <security.h> first,
+components/policy/core/common/policy_loader_win.cc, components/device_signals/core/common/win/platform_utils_win.cc
+and chrome/browser/password_manager/password_manager_util_win.cc stop on "typedef redefinition with different types".
+sspi.h uses ntsecapi.h's types only where the SDK's sspi.h does too, and where both leave them to the includer: with
+_NTDEF_ (SECURITY_STRING), in kernel mode (ISSP_MODE == 0) and under _SEC_WINNT_AUTH_TYPES. The include is removed.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/sspi.h b/mingw-w64-headers/include/sspi.h
+index bb005a2..9a91b0b 100644
+--- a/mingw-w64-headers/include/sspi.h
++++ b/mingw-w64-headers/include/sspi.h
+@@ -7,7 +7,6 @@
+ #define __SSPI_H__
+ 
+ #include <_mingw_unicode.h>
+-#include <ntsecapi.h>
+ 
+ #ifdef __cplusplus
+ extern "C" {
