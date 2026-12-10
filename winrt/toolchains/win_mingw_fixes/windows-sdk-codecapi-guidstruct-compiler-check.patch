@@ -1,0 +1,31 @@
+Windows SDK codecapi.h (installed by build_llvm_winrt.sh): its C++ GUID-struct branch applies to clang with
+__declspec(uuid) too, not only to MSVC.
+
+The Windows SDK's codecapi.h (10.0.26100, installed from the toolchain package, sha256-checked) defines each
+CODECAPI_* property GUID through DEFINE_GUIDSTRUCT / DEFINE_GUIDNAMED. For `defined(__cplusplus) && _MSC_VER >= 1100`
+(codecapi.h:28) they are `struct __declspec(uuid(g)) n` and `__uuidof(struct n)` - how every MSVC C++ build compiles
+it, needing nothing else; otherwise it takes the C branch, DEFINE_GUIDEX(n), a macro of ks.h/ksguid.h/mmreg.h that the
+including file must have included first. This toolchain compiles for the windows-gnu environment, where clang does
+not define _MSC_VER even with -fms-extensions (as for wrl/def.h's check, windows-sdk-wrl-def-compiler-check.patch), so
+C++ code written for the SDK (media/gpu/windows/mf_video_encoder_util.h, mf_video_encoder_shared_state.cc, which
+include <codecapi.h> before anything that defines DEFINE_GUIDEX) stops on "unknown type name 'DEFINE_GUIDEX'". The
+condition becomes `defined(__cplusplus) && (_MSC_VER >= 1100 || __has_declspec_attribute(uuid))`: C++ with the uuid
+declspec (clang's -fms-extensions) takes MSVC's branch; C, and C++ without it, keep the C branch. Nothing else in the
+file changes.
+
+Applied by build_llvm_winrt.sh to the installed codecapi.h (-p1 from $OUT/generic-w64-mingw32/include). The file has
+CRLF line endings, kept here.
+
+diff --git a/codecapi.h b/codecapi.h
+index 686bea8..9a29baa 100644
+--- a/codecapi.h
++++ b/codecapi.h
+@@ -25,7 +25,7 @@ Abstract:
+         OUR_GUID_ENTRY( CODECAPI_##name, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11 )
+ #else
+     #ifndef DEFINE_GUIDSTRUCT
+-        #if defined(__cplusplus) && _MSC_VER >= 1100
++        #if defined(__cplusplus) && (_MSC_VER >= 1100 || __has_declspec_attribute(uuid))
+             #define DEFINE_GUIDSTRUCT(g, n) struct __declspec(uuid(g)) n
+             #define DEFINE_GUIDNAMED(n) __uuidof(struct n)
+         #else // !defined(__cplusplus)

@@ -128,15 +128,16 @@
 #    shlobj.h still holds everything; it includes mingw-w64's shlobj.h (below).
 #  - COM API families: the Windows SDK's headers (the toolchain package's 10.0.26100 shared/ and um/ files listed in
 #    windows-sdk-com-headers.sha256, every file sha256-checked) for DirectComposition (and the Direct2D types its
-#    dcomp.h includes), DirectWrite, Media Foundation, audio and kernel streaming, Text Services, CNG, DirectML,
+#    dcomp.h includes), DirectWrite, Media Foundation (with codecapi.h and DirectShow's strmif.h), audio and kernel
+#    streaming, Text Services, CNG, DirectML,
 #    ShellHandwriting, UI Automation (uiautomationclient.h, uiautomationcore.h) and the DirectX headers (d3d11*/d3d12*/
 #    dxgi*), instead of mingw-w64's WIDL-generated ones, which
 #    lack or declare differently what Chromium's code for these APIs uses (its D3D12 code also includes the
 #    MIDL-generated DirectX-Headers of third_party/microsoft_dxheaders, which mix with the SDK's, not with
 #    mingw-w64's). The declarations the SDK's headers use that mingw-w64's base headers lack, each a
 #    mingw-w64-*.patch on the installed headers: winnt-declspec-uuid, winnt-win-noexcept, sal-legacy-annotations,
-#    winerror-presentation-dcomposition, win32-winnt-default-win10; coml2api.h forwarding to mingw-w64's objbase.h
-#    (below).
+#    winerror-presentation-dcomposition, win32-winnt-default-win10; coml2api.h forwarding to mingw-w64's objbase.h;
+#    windows-sdk-codecapi-guidstruct-compiler-check.patch on the SDK's codecapi.h (below).
 #  - lib/clang/23/lib/windows/atls.lib: Microsoft's 32-bit ARM ATL runtime (the toolchain package's atls.lib)
 #    bridged to this port's Itanium C++ ABI (below).
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
@@ -514,6 +515,8 @@ M=$SRC/winrt/toolchains/win_mingw_fixes/windows-sdk-com-headers.sha256
 while read -r sha f; do
   cp "$SDKINC/$f" "$I/${f#*/}"
 done < "$M"
+# codecapi.h's C++ GUID-struct branch is MSVC's only (_MSC_VER); clang with __declspec(uuid) takes it too.
+patch -d "$I" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/windows-sdk-codecapi-guidstruct-compiler-check.patch"
 # The build sees the mingw-w64 include directory case-insensitively (winrt/ci/build.sh), this recipe does not: the SDK
 # files include names in Windows' spelling (<D2DErr.h>, <DWrite_2.h>, ...), which the checks below get as forwarders
 # in $T/ci, as the Windows Runtime check above does: one per such name the installed files include whose lower-case
@@ -567,6 +570,13 @@ UINT64 w(ID3D12Resource *r) { D3D12_RESOURCE_DESC d; return r->GetDesc(&d)->Widt
 EOF
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fms-compatibility -fgnuc-version=4.2.1 -std=c++20 \
   -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNTDDI_VERSION=NTDDI_WIN11_GE -I "$T/ci" -fsyntax-only "$T/com.cc"
+# codecapi.h first, with nothing before it that defines DEFINE_GUIDSTRUCT (ks.h, in com.cc, defines it the same way), as
+# media/gpu's encoder sources include it, with Chromium's WIN32_LEAN_AND_MEAN (without it <windows.h> brings in
+# mmsystem.h, whose DEFINE_GUIDEX hides the case): its property GUIDs are __declspec(uuid) structs, and strmif.h gives
+# ICodecAPI its IID.
+printf '#include <windows.h>\n#include <codecapi.h>\n#include <strmif.h>\nconst GUID *v = &CODECAPI_AVEncAACEnableVBR;\nstatic_assert(__uuidof(ICodecAPI).Data1 == 0x901db4c7, "");\n' > "$T/cc.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fms-compatibility -fgnuc-version=4.2.1 -std=c++20 \
+  -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNTDDI_VERSION=NTDDI_WIN11_GE -DWIN32_LEAN_AND_MEAN -I "$T/ci" -fsyntax-only "$T/cc.cc"
 printf '#undef NTDDI_VERSION\n#undef _WIN32_WINNT\n#undef WINVER\n#include <windows.h>\n#include <dwrite_3.h>\nUINT32 f(IDWriteFontFace4 *f) { return f->GetGlyphImageFormats(); }\n' > "$T/dw.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fms-compatibility -fgnuc-version=4.2.1 -std=c++20 \
   -I "$T/ci" -fsyntax-only "$T/dw.cc"
