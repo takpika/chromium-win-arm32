@@ -46,6 +46,8 @@
 #    hooks const unless DELAYIMP_INSECURE_WRITABLE_HOOKS, as Microsoft's does (chrome/common/win's hook definitions).
 #  - mingw-w64-wcsnlen-s-static-inline.patch on the installed mingw-w64 headers: wcsnlen_s is static __inline, as in
 #    the UCRT, so clang's libc-call check (Chromium's unsafe-buffers warnings) does not report it as a C library call.
+#  - mingw-w64-corecrt-memcpy-s-ucrt-inline.patch on the installed mingw-w64 headers: with the UCRT, memcpy_s is
+#    static __inline with the UCRT's definition, so the libc-call check does not report it either.
 #  - mingw-w64-stat-msvcrt.patch on the installed mingw-w64 headers: POSIX stat/fstat/wstat redirect to the
 #    Microsoft CRT's _stat64i32 etc. (the static CRT the images link), not to mingw-w64 runtime wrappers.
 #  - mingw-w64-dxprogrammablecapture.patch on the installed mingw-w64 headers: dxprogrammablecapture.h,
@@ -177,6 +179,14 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 # wcsnlen_s has internal linkage, as the UCRT's: a call is not reported by -Wunsafe-buffer-usage-in-libc-call.
 printf '#include <wchar.h>\nsize_t f(const wchar_t *s) { return wcsnlen_s(s, 4); }\n' > "$T/wn.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -Wunsafe-buffer-usage-in-libc-call -Werror -fsyntax-only "$T/wn.cc"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-corecrt-memcpy-s-ucrt-inline.patch"
+# memcpy_s has internal linkage, as the UCRT's: a call is not reported by -Wunsafe-buffer-usage-in-libc-call, in C and
+# C++.
+printf '#include <string.h>\nint f(char *d, const char *s) { return memcpy_s(d, 4, s, 4); }\n' > "$T/mc.c"
+for l in c c++; do
+  "$OUT/bin/clang" --target=armv7-w64-windows-gnu -x $l -Wunsafe-buffer-usage-in-libc-call -Werror -fsyntax-only "$T/mc.c"
+done
 patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
   < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-stat-msvcrt.patch"
 # struct stat has the layout of the CRT structure each redirect now names, in the four configurations

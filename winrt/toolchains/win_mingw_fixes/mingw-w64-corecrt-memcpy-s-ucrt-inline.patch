@@ -1,0 +1,70 @@
+mingw-w64 headers: with the UCRT, memcpy_s is defined static __inline, as in the UCRT.
+
+The UCRT's corecrt_memcpy_s.h (Windows SDK 10.0.26100 ucrt/corecrt_memcpy_s.h:35-61) defines memcpy_s
+`_CRT_MEMCPY_S_INLINE errno_t __CRTDECL memcpy_s(...)` with `_CRT_MEMCPY_S_INLINE` = `static __inline` (:17); mingw-w64's
+corecrt_memory.h declares it `_SECIMP errno_t __cdecl memcpy_s(...)`, an external function. clang's
+-Wunsafe-buffer-usage-in-libc-call (Chromium's unsafe-buffers checks, -Werror) treats only functions with external
+linkage as C library functions (UnsafeBufferUsage.cpp, FunctionDecl::isGlobal()), so a memcpy_s call is reported here
+and not against the UCRT (ui/accessibility/platform/ax_platform_node_win.cc:5262) - step 196's case for wcsnlen_s.
+With _UCRT (this toolchain's C runtime) and without mingw-w64's fortify wrappers, memcpy_s gets the UCRT's definition
+(same checks, errno values, _invalid_parameter_noinfo and the zeroing of the destination); corecrt_memory.h includes
+<errno.h> for errno, as corecrt_memcpy_s.h does. Otherwise the declaration is unchanged. memmove_s, the other function
+of corecrt_memcpy_s.h, is not changed: nothing in the tree calls it.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/corecrt_memory.h b/mingw-w64-headers/include/corecrt_memory.h
+index 779887d..60a0ed7 100644
+--- a/mingw-w64-headers/include/corecrt_memory.h
++++ b/mingw-w64-headers/include/corecrt_memory.h
+@@ -7,6 +7,9 @@
+ #define _INC_CORECRT_MEMORY
+ 
+ #include <crtdefs.h>
++#if defined(_UCRT)
++#include <errno.h>
++#endif
+ 
+ _CRT_BEGIN_C_HEADER
+ 
+@@ -18,9 +21,40 @@ _CRT_BEGIN_C_HEADER
+   _CRTIMP int __cdecl _memicmp_l(const void *_Buf1,const void *_Buf2,size_t _Size,_locale_t _Locale);
+   int __cdecl memcmp(const void *_Buf1,const void *_Buf2,size_t _Size);
+   void * __cdecl memcpy(void * __restrict__ _Dst,const void * __restrict__ _Src,size_t _Size) __MINGW_ATTRIB_DEPRECATED_SEC_WARN;
++#if !defined(_UCRT) || __MINGW_FORTIFY_LEVEL > 0
+   _SECIMP errno_t __cdecl memcpy_s (void *_dest,size_t _numberOfElements,const void *_src,size_t _count);
++#endif
+   void * __cdecl mempcpy (void *_Dst, const void *_Src, size_t _Size);
+   void * __cdecl memset(void *_Dst,int _Val,size_t _Size);
++#if defined(_UCRT) && __MINGW_FORTIFY_LEVEL == 0
++  /* As in the UCRT (corecrt_memcpy_s.h): memcpy_s is defined inline with internal linkage (static __inline). */
++  static __inline errno_t __cdecl memcpy_s(void *_Destination, size_t _DestinationSize, const void *_Source,
++                                           size_t _SourceSize) {
++    if (_SourceSize == 0)
++      return 0;
++    if (_Destination == NULL) {
++      errno = EINVAL;
++      _invalid_parameter_noinfo();
++      return EINVAL;
++    }
++    if (_Source == NULL || _DestinationSize < _SourceSize) {
++      memset(_Destination, 0, _DestinationSize);
++      if (_Source == NULL) {
++        errno = EINVAL;
++        _invalid_parameter_noinfo();
++        return EINVAL;
++      }
++      if (_DestinationSize < _SourceSize) {
++        errno = ERANGE;
++        _invalid_parameter_noinfo();
++        return ERANGE;
++      }
++      return EINVAL;
++    }
++    memcpy(_Destination, _Source, _SourceSize);
++    return 0;
++  }
++#endif
+ #if !defined(__STRICT_ANSI__) || __STDC_VERSION__ + 0 >= 202311L
+   void * __cdecl memset_explicit(void *_Dst,int _Val,size_t _Size);
+ #endif
