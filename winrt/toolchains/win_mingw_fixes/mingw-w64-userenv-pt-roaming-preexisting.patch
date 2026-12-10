@@ -1,0 +1,22 @@
+mingw-w64 headers: userenv.h defines PT_ROAMING_PREEXISTING, as the Windows SDK's does.
+
+The Windows SDK's userenv.h (10.0.26100, um/UserEnv.h:177) defines the GetProfileType() flag PT_ROAMING_PREEXISTING
+(0x00000008, "the loaded roaming profile is not a brand new one"); mingw-w64's (and upstream mingw-w64's as of
+2026-12-11) defines PT_TEMPORARY, PT_ROAMING and PT_MANDATORY only. components/policy/core/common/policy_loader_win.cc
+maps it to kRoamingPreExisting and stops on "use of undeclared identifier 'PT_ROAMING_PREEXISTING'". The define is
+added after PT_MANDATORY, with the SDK's value.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/userenv.h b/mingw-w64-headers/include/userenv.h
+index ce2a67d..d9c2416 100644
+--- a/mingw-w64-headers/include/userenv.h
++++ b/mingw-w64-headers/include/userenv.h
+@@ -31,6 +31,7 @@ extern "C" {
+ #define PT_TEMPORARY 0x00000001
+ #define PT_ROAMING 0x00000002
+ #define PT_MANDATORY 0x00000004
++#define PT_ROAMING_PREEXISTING 0x00000008
+ 
+ #define RP_FORCE 1
+ #define RP_SYNC 2

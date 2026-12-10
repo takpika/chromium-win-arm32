@@ -52,6 +52,8 @@
 #    as the SDK's does (its structures use prsht.h's types).
 #  - mingw-w64-sspi-no-ntsecapi.patch on the installed mingw-w64 headers: sspi.h does not include ntsecapi.h, as the
 #    SDK's does not (through <security.h> it made UNICODE_STRING and STRING ntsecapi.h's LSA aliases).
+#  - mingw-w64-userenv-pt-roaming-preexisting.patch on the installed mingw-w64 headers: userenv.h defines the
+#    profile type flag PT_ROAMING_PREEXISTING, as the SDK's does.
 #  - mingw-w64-stat-msvcrt.patch on the installed mingw-w64 headers: POSIX stat/fstat/wstat redirect to the
 #    Microsoft CRT's _stat64i32 etc. (the static CRT the images link), not to mingw-w64 runtime wrappers.
 #  - mingw-w64-dxprogrammablecapture.patch on the installed mingw-w64 headers: dxprogrammablecapture.h,
@@ -207,6 +209,11 @@ printf '#include <windows.h>\ntypedef struct _UNICODE_STRING UNICODE_STRING;\n#d
 for l in c c++; do
   "$OUT/bin/clang" --target=armv7-w64-windows-gnu -x $l -fsyntax-only "$T/ss.c"
 done
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-userenv-pt-roaming-preexisting.patch"
+# PT_ROAMING_PREEXISTING has the SDK's value.
+printf '#include <windows.h>\n#include <userenv.h>\n_Static_assert(PT_ROAMING_PREEXISTING == 0x00000008, "");\n' > "$T/ue.c"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/ue.c"
 patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
   < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-stat-msvcrt.patch"
 # struct stat has the layout of the CRT structure each redirect now names, in the four configurations
