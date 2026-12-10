@@ -132,6 +132,8 @@
 #    include for the standard library's feature-test macros; it includes libc++'s <version> (below).
 #  - shlobj_core.h, which mingw-w64 does not have: the Windows SDK split most of shlobj.h into it, mingw-w64's
 #    shlobj.h still holds everything; it includes mingw-w64's shlobj.h (below).
+#  - shobjidl_core.h, likewise: the Windows SDK split most of shobjidl.h into it, mingw-w64's shobjidl.h still holds
+#    everything; it includes mingw-w64's shobjidl.h (below).
 #  - COM API families: the Windows SDK's headers (the toolchain package's 10.0.26100 shared/ and um/ files listed in
 #    windows-sdk-com-headers.sha256, every file sha256-checked) for DirectComposition (and the Direct2D types its
 #    dcomp.h includes), DirectWrite, Media Foundation (with codecapi.h and DirectShow's strmif.h), audio and kernel
@@ -515,6 +517,11 @@ printf '#define COBJMACROS\n#include <windows.h>\n#undef GetCurrentTime\n#includ
 printf '/* shlobj_core.h (build_llvm_winrt.sh): mingw-w64 has no shlobj_core.h; its shlobj.h holds what the Windows\n   SDK splits into shlobj_core.h. */\n#include <shlobj.h>\n' > "$OUT/generic-w64-mingw32/include/shlobj_core.h"
 printf '#include <windows.h>\n#include <shlobj_core.h>\nHRESULT (STDAPICALLTYPE *f)(REFKNOWNFOLDERID, DWORD, HANDLE, PWSTR *) = SHGetKnownFolderPath;\nCMINVOKECOMMANDINFO c;\n' > "$T/shc.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/shc.c"
+# shobjidl_core.h: mingw-w64's complete shobjidl.h (ui/shell_dialogs/auto_close_dialog_event_handler_win.h includes
+# it; the SDK's shobjidl.h includes shobjidl_core.h; mingw-w64 has one header).
+printf '/* shobjidl_core.h (build_llvm_winrt.sh): mingw-w64 has no shobjidl_core.h; its shobjidl.h holds what the Windows\n   SDK splits into shobjidl_core.h. */\n#include <shobjidl.h>\n' > "$OUT/generic-w64-mingw32/include/shobjidl_core.h"
+printf '#include <windows.h>\n#include <shobjidl_core.h>\n#include <shobjidl.h>\nIFileDialog *d;\nIFileDialogEvents *e;\n' > "$T/sho.c"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/sho.c"
 # yvals_core.h: the ATL headers include the Microsoft C++ library's core header for the standard library's
 # feature-test macros (atlmfc/include/cstringt.h: __cpp_lib_three_way_comparison, then <compare>); clang's own
 # yvals_core.h only wraps it (#include_next). The C++ library here is libc++, whose <version> defines them.
