@@ -25,6 +25,28 @@ index 6c1f9387e9350bd0ca736b85d9de31514afae0f4..bc9808c9666096cc5320387156df4963
        "https://crbug.com/dawn/402", ToggleStage::Adapter}},
      {Toggle::DisableRobustness,
       {"disable_robustness", "Disable robust buffer access", "https://crbug.com/dawn/480",
+diff --git a/src/dawn/native/d3d12/BufferD3D12.cpp b/src/dawn/native/d3d12/BufferD3D12.cpp
+index 87f18fdf8f83ec84a9fd0636ce94104adea30f36..babfc75688ee120d5cb296098a2bf4f5374e2bde 100644
+--- a/src/dawn/native/d3d12/BufferD3D12.cpp
++++ b/src/dawn/native/d3d12/BufferD3D12.cpp
+@@ -273,7 +273,7 @@ MaybeError Buffer::InitializeHostMapped(const BufferHostMappedPointer* hostMappe
+                                          hostMappedDesc->pointer, IID_PPV_ARGS(&d3d12Heap)),
+                                      "ID3D12Device3::OpenExistingHeapFromAddress"));
+ 
+-    uint64_t heapSize = d3d12Heap->GetDesc().SizeInBytes;
++    uint64_t heapSize = GetD3D12HeapDesc(d3d12Heap.Get()).SizeInBytes;
+ 
+     D3D12_RESOURCE_DESC resourceDescriptor;
+     resourceDescriptor.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+@@ -290,7 +290,7 @@ MaybeError Buffer::InitializeHostMapped(const BufferHostMappedPointer* hostMappe
+         D3D12ResourceFlags(GetInternalUsage()) | D3D12_RESOURCE_FLAG_ALLOW_CROSS_ADAPTER;
+ 
+     D3D12_RESOURCE_ALLOCATION_INFO resourceInfo =
+-        device->GetD3D12Device()->GetResourceAllocationInfo(0, 1, &resourceDescriptor);
++        GetD3D12ResourceAllocationInfo(device->GetD3D12Device(), 0, 1, &resourceDescriptor);
+     DAWN_INVALID_IF(resourceInfo.SizeInBytes > heapSize,
+                     "Resource required %u bytes, but heap is %u bytes.", resourceInfo.SizeInBytes,
+                     heapSize);
 diff --git a/src/dawn/native/d3d12/PlatformFunctionsD3D12.cpp b/src/dawn/native/d3d12/PlatformFunctionsD3D12.cpp
 index 5d5ac9e27c8fec395fd840844093fd9eeb8f5dce..1712bfdfc0d031642650932ee66fc1195b3cd8c1 100644
 --- a/src/dawn/native/d3d12/PlatformFunctionsD3D12.cpp
@@ -77,6 +99,247 @@ index 110217ccd5dbe61756bdbf4636a99d1113a73567..4463e2feb7d81d9d5135f40b01c5eea7
      DynamicLib mDXCompilerLib;
  };
  
+diff --git a/src/dawn/native/d3d12/ResourceAllocatorManagerD3D12.cpp b/src/dawn/native/d3d12/ResourceAllocatorManagerD3D12.cpp
+index dade71efc38277914fba895659b3c153d7cbc189..427365676006ecead69d20106413ce701b716b17 100644
+--- a/src/dawn/native/d3d12/ResourceAllocatorManagerD3D12.cpp
++++ b/src/dawn/native/d3d12/ResourceAllocatorManagerD3D12.cpp
+@@ -55,7 +55,7 @@ MemorySegment GetMemorySegment(Device* device, ResourceHeapKind resourceHeapKind
+ 
+     D3D12_HEAP_TYPE heapType = GetD3D12HeapType(resourceHeapKind);
+     D3D12_HEAP_PROPERTIES heapProperties =
+-        device->GetD3D12Device()->GetCustomHeapProperties(0, heapType);
++        GetD3D12CustomHeapProperties(device->GetD3D12Device(), 0, heapType);
+ 
+     if (heapProperties.MemoryPoolPreference == D3D12_MEMORY_POOL_L1) {
+         return MemorySegment::Local;
+@@ -460,7 +460,7 @@ ResultOrError<ResourceHeapAllocation> ResourceAllocatorManager::CreatePlacedReso
+     // When you're using CreatePlacedResource, your application must use GetResourceAllocationInfo
+     // in order to understand the size and alignment characteristics of texture resources.
+     D3D12_RESOURCE_ALLOCATION_INFO resourceInfo =
+-        mDevice->GetD3D12Device()->GetResourceAllocationInfo(0, 1, &resourceDescriptor);
++        GetD3D12ResourceAllocationInfo(mDevice->GetD3D12Device(), 0, 1, &resourceDescriptor);
+ 
+     // If the requested resource alignment was rejected, set alignment to 0 to do allocation with
+     // default alignment in D3D12 (4MB for MSAA textures and 64KB for everything else).
+@@ -470,7 +470,7 @@ ResultOrError<ResourceHeapAllocation> ResourceAllocatorManager::CreatePlacedReso
+          resourceDescriptor.Alignment != resourceInfo.Alignment)) {
+         resourceDescriptor.Alignment = 0;
+         resourceInfo =
+-            mDevice->GetD3D12Device()->GetResourceAllocationInfo(0, 1, &resourceDescriptor);
++            GetD3D12ResourceAllocationInfo(mDevice->GetD3D12Device(), 0, 1, &resourceDescriptor);
+     }
+ 
+     // If d3d tells us the resource size is invalid, treat the error as OOM.
+@@ -536,7 +536,7 @@ ResultOrError<ResourceHeapAllocation> ResourceAllocatorManager::CreateCommittedR
+     // This is because NextPowerOfTwo(UINT64_MAX) overflows and proceeds to
+     // incorrectly allocate a mismatched size.
+     D3D12_RESOURCE_ALLOCATION_INFO resourceInfo =
+-        mDevice->GetD3D12Device()->GetResourceAllocationInfo(0, 1, &resourceDescriptor);
++        GetD3D12ResourceAllocationInfo(mDevice->GetD3D12Device(), 0, 1, &resourceDescriptor);
+ 
+     if (resourceInfo.SizeInBytes == 0 ||
+         resourceInfo.SizeInBytes == std::numeric_limits<uint64_t>::max()) {
+diff --git a/src/dawn/native/d3d12/ResourceTableD3D12.cpp b/src/dawn/native/d3d12/ResourceTableD3D12.cpp
+index 5d43604384ded3c4f4c922443ec38b0e05c8a8f6..edcd8105463e4a913a75f018b0add2347b38ff76 100644
+--- a/src/dawn/native/d3d12/ResourceTableD3D12.cpp
++++ b/src/dawn/native/d3d12/ResourceTableD3D12.cpp
+@@ -283,7 +283,7 @@ ResultOrError<ResourceTable::Heap> ResourceTable::AllocateCPUHeap(
+                           "ID3D12Device::CreateDescriptorHeap"));
+ 
+     const D3D12_CPU_DESCRIPTOR_HANDLE baseCPUDescriptor = {
+-        handle->GetCPUDescriptorHandleForHeapStart().ptr};
++        GetD3D12CPUDescriptorHandleForHeapStart(handle.Get()).ptr};
+ 
+     return ResourceTable::Heap{
+         .handle = std::move(handle),
+diff --git a/src/dawn/native/d3d12/ShaderVisibleDescriptorAllocatorD3D12.cpp b/src/dawn/native/d3d12/ShaderVisibleDescriptorAllocatorD3D12.cpp
+index 422fa7c3eca5d49f34ce0fd9f0f4c4de20a4c704..055f852414c882a707b3ae9352cfe9a80a7a33be 100644
+--- a/src/dawn/native/d3d12/ShaderVisibleDescriptorAllocatorD3D12.cpp
++++ b/src/dawn/native/d3d12/ShaderVisibleDescriptorAllocatorD3D12.cpp
+@@ -128,14 +128,14 @@ bool ShaderVisibleDescriptorAllocator::AllocateGPUDescriptors(
+     const uint64_t heapOffset = mSizeIncrement * startOffset;
+ 
+     // Check for 32-bit overflow since CPU heap start handle uses size_t.
+-    const size_t cpuHeapStartPtr = descriptorHeap->GetCPUDescriptorHandleForHeapStart().ptr;
++    const size_t cpuHeapStartPtr = GetD3D12CPUDescriptorHandleForHeapStart(descriptorHeap).ptr;
+ 
+     DAWN_ASSERT(heapOffset <= std::numeric_limits<size_t>::max() - cpuHeapStartPtr);
+ 
+     *baseCPUDescriptor = {cpuHeapStartPtr + static_cast<size_t>(heapOffset)};
+ 
+     const D3D12_GPU_DESCRIPTOR_HANDLE baseGPUDescriptor = {
+-        descriptorHeap->GetGPUDescriptorHandleForHeapStart().ptr + heapOffset};
++        GetD3D12GPUDescriptorHandleForHeapStart(descriptorHeap).ptr + heapOffset};
+ 
+     // Record both the device and heap serials to determine later if the allocations are
+     // still valid.
+diff --git a/src/dawn/native/d3d12/SharedBufferMemoryD3D12.cpp b/src/dawn/native/d3d12/SharedBufferMemoryD3D12.cpp
+index 19dddb84283145196b572279a449b26f17feac21..6c251fcbcc60c61a2322381fc0bc85792f9ef88c 100644
+--- a/src/dawn/native/d3d12/SharedBufferMemoryD3D12.cpp
++++ b/src/dawn/native/d3d12/SharedBufferMemoryD3D12.cpp
+@@ -185,7 +185,7 @@ ResultOrError<Ref<SharedBufferMemory>> SharedBufferMemory::Create(
+                     "The D3D12 device of the resource and the D3D12 device of %s must be same.",
+                     device);
+ 
+-    D3D12_RESOURCE_DESC desc = d3d12Resource->GetDesc();
++    D3D12_RESOURCE_DESC desc = GetD3D12ResourceDesc(d3d12Resource.Get());
+     DAWN_INVALID_IF(desc.Dimension != D3D12_RESOURCE_DIMENSION_BUFFER,
+                     "Resource dimension (%d) was not Buffer", desc.Dimension);
+ 
+@@ -226,7 +226,7 @@ ResultOrError<Ref<SharedBufferMemory>> SharedBufferMemory::Create(
+                                          sharedMemoryFileHandle, IID_PPV_ARGS(&d3d12Heap)),
+                                      "ID3D12Device3::OpenExistingHeapFromFileMapping"));
+ 
+-    D3D12_HEAP_DESC heapDesc = d3d12Heap->GetDesc();
++    D3D12_HEAP_DESC heapDesc = GetD3D12HeapDesc(d3d12Heap.Get());
+     D3D12_HEAP_PROPERTIES heapProperties = heapDesc.Properties;
+     D3D12_HEAP_FLAGS heapFlags = heapDesc.Flags;
+     SharedBufferMemoryProperties properties;
+@@ -253,7 +253,7 @@ ResultOrError<Ref<SharedBufferMemory>> SharedBufferMemory::Create(
+     }
+ 
+     D3D12_RESOURCE_ALLOCATION_INFO resourceInfo =
+-        device->GetD3D12Device()->GetResourceAllocationInfo(0, 1, &resourceDescriptor);
++        GetD3D12ResourceAllocationInfo(device->GetD3D12Device(), 0, 1, &resourceDescriptor);
+     DAWN_INVALID_IF(resourceInfo.SizeInBytes > descriptor->size,
+                     "Resource required %u bytes, but heap is %u bytes.", resourceInfo.SizeInBytes,
+                     descriptor->size);
+diff --git a/src/dawn/native/d3d12/SharedTextureMemoryD3D12.cpp b/src/dawn/native/d3d12/SharedTextureMemoryD3D12.cpp
+index 33af22e93d43ca00055bcbe74718f72964d9cf81..268a9747e5e469c3d5cb6d45afa6a2644936d219 100644
+--- a/src/dawn/native/d3d12/SharedTextureMemoryD3D12.cpp
++++ b/src/dawn/native/d3d12/SharedTextureMemoryD3D12.cpp
+@@ -79,7 +79,7 @@ SharedTextureMemory::CreateSharedTextureMemoryFromD3D12Resource(
+     StringView label,
+     ComPtr<ID3D12Resource> d3d12Resource,
+     Ref<d3d::KeyedMutex> keyedMutex) {
+-    D3D12_RESOURCE_DESC desc = d3d12Resource->GetDesc();
++    D3D12_RESOURCE_DESC desc = GetD3D12ResourceDesc(d3d12Resource.Get());
+     DAWN_INVALID_IF(desc.Dimension != D3D12_RESOURCE_DIMENSION_TEXTURE2D,
+                     "Resource dimension (%d) was not Texture2D", desc.Dimension);
+     DAWN_INVALID_IF(desc.DepthOrArraySize != 1, "Resource DepthOrArraySize (%d) was not 1",
+diff --git a/src/dawn/native/d3d12/StagingDescriptorAllocatorD3D12.cpp b/src/dawn/native/d3d12/StagingDescriptorAllocatorD3D12.cpp
+index f5f13ef2f160d43c41fd93d2d48a268763b0ce1d..a2600f45f6c73dff14131dcfc214e150962fef38 100644
+--- a/src/dawn/native/d3d12/StagingDescriptorAllocatorD3D12.cpp
++++ b/src/dawn/native/d3d12/StagingDescriptorAllocatorD3D12.cpp
+@@ -77,7 +77,7 @@ ResultOrError<CPUDescriptorHeapAllocation> StagingDescriptorAllocator::AllocateC
+     }
+ 
+     const D3D12_CPU_DESCRIPTOR_HANDLE baseCPUDescriptor = {
+-        buffer.heap->GetCPUDescriptorHandleForHeapStart().ptr + (blockIndex * mBlockSize)};
++        GetD3D12CPUDescriptorHandleForHeapStart(buffer.heap.Get()).ptr + (blockIndex * mBlockSize)};
+ 
+     return CPUDescriptorHeapAllocation{baseCPUDescriptor, heapIndex};
+ }
+@@ -127,7 +127,7 @@ void StagingDescriptorAllocator::Deallocate(CPUDescriptorHeapAllocation* allocat
+     }
+ 
+     const D3D12_CPU_DESCRIPTOR_HANDLE heapStart =
+-        mPool[heapIndex].heap->GetCPUDescriptorHandleForHeapStart();
++        GetD3D12CPUDescriptorHandleForHeapStart(mPool[heapIndex].heap.Get());
+ 
+     const D3D12_CPU_DESCRIPTOR_HANDLE baseDescriptor = allocation->OffsetFrom(0, 0);
+ 
+diff --git a/src/dawn/native/d3d12/TextureD3D12.cpp b/src/dawn/native/d3d12/TextureD3D12.cpp
+index 9a1437018456dc87c7c6574fbce85467367ee68b..956b738cff22e6c0b0372141d704f9721f2cf05c 100644
+--- a/src/dawn/native/d3d12/TextureD3D12.cpp
++++ b/src/dawn/native/d3d12/TextureD3D12.cpp
+@@ -222,7 +222,7 @@ MaybeError Texture::InitializeAsExternalTexture(ComPtr<IUnknown> d3dTexture,
+     ComPtr<ID3D12Resource> d3d12Texture;
+     DAWN_TRY(CheckHRESULT(d3dTexture.As(&d3d12Texture), "texture is not a valid ID3D12Resource"));
+ 
+-    D3D12_RESOURCE_DESC desc = d3d12Texture->GetDesc();
++    D3D12_RESOURCE_DESC desc = GetD3D12ResourceDesc(d3d12Texture.Get());
+     mD3D12ResourceFlags = desc.Flags;
+     DAWN_ASSERT(mD3D12ResourceFlags & D3D12_RESOURCE_FLAG_ALLOW_SIMULTANEOUS_ACCESS);
+ 
+@@ -325,7 +325,7 @@ MaybeError Texture::InitializeAsSwapChainTexture(ComPtr<ID3D12Resource> d3d12Tex
+     AllocationInfo info;
+     info.mMethod = AllocationMethod::kExternal;
+ 
+-    D3D12_RESOURCE_DESC desc = d3d12Texture->GetDesc();
++    D3D12_RESOURCE_DESC desc = GetD3D12ResourceDesc(d3d12Texture.Get());
+     mD3D12ResourceFlags = desc.Flags;
+ 
+     // Replace the default state of COMMON with what's passed in this constructor.
+diff --git a/src/dawn/native/d3d12/d3d12_platform.h b/src/dawn/native/d3d12/d3d12_platform.h
+index 6c61d5e1438375b2d6fb3affaec244eb847484f0..2ca0ac4466bd6afa26012401f5d9c43b7da75e55 100644
+--- a/src/dawn/native/d3d12/d3d12_platform.h
++++ b/src/dawn/native/d3d12/d3d12_platform.h
+@@ -35,4 +35,74 @@
+ #include <d3d11on12.h>
+ // clang-format on
+ 
++namespace dawn::native::d3d12 {
++
++// d3d12.h declares the ID3D12 methods that return a structure as returning it by value only
++// `#if defined(_MSC_VER) || !defined(_WIN32)`. For other compilers targeting Windows it declares
++// them with the structure as an out-parameter (returning a pointer to it), which matches how the
++// MSVC ABI passes it. These helpers call whichever form the header declares, as d3dx12 does.
++inline D3D12_RESOURCE_DESC GetD3D12ResourceDesc(ID3D12Resource* resource) {
++#if defined(_MSC_VER) || !defined(_WIN32)
++    return resource->GetDesc();
++#else
++    D3D12_RESOURCE_DESC desc;
++    return *resource->GetDesc(&desc);
++#endif
++}
++
++inline D3D12_HEAP_DESC GetD3D12HeapDesc(ID3D12Heap* heap) {
++#if defined(_MSC_VER) || !defined(_WIN32)
++    return heap->GetDesc();
++#else
++    D3D12_HEAP_DESC desc;
++    return *heap->GetDesc(&desc);
++#endif
++}
++
++inline D3D12_CPU_DESCRIPTOR_HANDLE GetD3D12CPUDescriptorHandleForHeapStart(
++    ID3D12DescriptorHeap* heap) {
++#if defined(_MSC_VER) || !defined(_WIN32)
++    return heap->GetCPUDescriptorHandleForHeapStart();
++#else
++    D3D12_CPU_DESCRIPTOR_HANDLE handle;
++    return *heap->GetCPUDescriptorHandleForHeapStart(&handle);
++#endif
++}
++
++inline D3D12_GPU_DESCRIPTOR_HANDLE GetD3D12GPUDescriptorHandleForHeapStart(
++    ID3D12DescriptorHeap* heap) {
++#if defined(_MSC_VER) || !defined(_WIN32)
++    return heap->GetGPUDescriptorHandleForHeapStart();
++#else
++    D3D12_GPU_DESCRIPTOR_HANDLE handle;
++    return *heap->GetGPUDescriptorHandleForHeapStart(&handle);
++#endif
++}
++
++inline D3D12_HEAP_PROPERTIES GetD3D12CustomHeapProperties(ID3D12Device* device,
++                                                          UINT nodeMask,
++                                                          D3D12_HEAP_TYPE heapType) {
++#if defined(_MSC_VER) || !defined(_WIN32)
++    return device->GetCustomHeapProperties(nodeMask, heapType);
++#else
++    D3D12_HEAP_PROPERTIES properties;
++    return *device->GetCustomHeapProperties(&properties, nodeMask, heapType);
++#endif
++}
++
++inline D3D12_RESOURCE_ALLOCATION_INFO GetD3D12ResourceAllocationInfo(
++    ID3D12Device* device,
++    UINT visibleMask,
++    UINT numResourceDescs,
++    const D3D12_RESOURCE_DESC* resourceDescs) {
++#if defined(_MSC_VER) || !defined(_WIN32)
++    return device->GetResourceAllocationInfo(visibleMask, numResourceDescs, resourceDescs);
++#else
++    D3D12_RESOURCE_ALLOCATION_INFO info;
++    return *device->GetResourceAllocationInfo(&info, visibleMask, numResourceDescs, resourceDescs);
++#endif
++}
++
++}  // namespace dawn::native::d3d12
++
+ #endif  // SRC_DAWN_NATIVE_D3D12_D3D12_PLATFORM_H_
 diff --git a/src/dawn/tests/BUILD.gn b/src/dawn/tests/BUILD.gn
 index a64c2a2c06208798cf3ba9516337b26ae09e3595..22f636bf92fc42cdf105c7e3bfec91d85ddd6d58 100644
 --- a/src/dawn/tests/BUILD.gn
