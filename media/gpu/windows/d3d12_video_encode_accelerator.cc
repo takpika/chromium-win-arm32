@@ -32,6 +32,7 @@
 #include "media/gpu/command_buffer_helper.h"
 #include "media/gpu/gpu_video_encode_accelerator_helpers.h"
 #include "media/gpu/macros.h"
+#include "media/gpu/windows/d3d12_helpers.h"
 #include "media/gpu/windows/d3d12_video_encode_av1_delegate.h"
 #include "media/gpu/windows/d3d12_video_encode_delegate.h"
 #include "media/gpu/windows/d3d12_video_encode_h264_delegate.h"
@@ -772,8 +773,10 @@ D3D12VideoEncodeAccelerator::CreateResourceForSharedMemoryVideoFrame(
       DXGI_FORMAT_NV12, config_.input_visible_size.width(),
       config_.input_visible_size.height(), 1, 1);
   if (!input_texture_ ||
-      input_texture_->GetDesc().Width < input_texture_desc.Width ||
-      input_texture_->GetDesc().Height < input_texture_desc.Height) {
+      GetD3D12ResourceDesc(input_texture_.Get()).Width <
+          input_texture_desc.Width ||
+      GetD3D12ResourceDesc(input_texture_.Get()).Height <
+          input_texture_desc.Height) {
     HRESULT hr = device_->CreateCommittedResource(
         &D3D12HeapProperties::kDefault, D3D12_HEAP_FLAG_NONE,
         &input_texture_desc, D3D12_RESOURCE_STATE_COMMON, nullptr,
@@ -796,8 +799,8 @@ D3D12VideoEncodeAccelerator::CreateResourceForSharedMemoryVideoFrame(
 
   D3D12_RESOURCE_DESC upload_buffer_desc =
       CD3DX12_RESOURCE_DESC::Buffer(uv_offset + uv_size.GetArea());
-  if (!upload_buffer_ ||
-      upload_buffer_->GetDesc().Width < upload_buffer_desc.Width) {
+  if (!upload_buffer_ || GetD3D12ResourceDesc(upload_buffer_.Get()).Width <
+                             upload_buffer_desc.Width) {
     HRESULT hr = device_->CreateCommittedResource(
         &D3D12HeapProperties::kUpload, D3D12_HEAP_FLAG_NONE,
         &upload_buffer_desc, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr,

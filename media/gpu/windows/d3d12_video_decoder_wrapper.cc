@@ -316,16 +316,18 @@ class ScopedD3D12ResourceBuffer : public ScopedD3DBuffer {
           << "Failed to map data of ID3D12Resource";
       return;
     }
-    data_ = UNSAFE_TODO(
-        base::span(reinterpret_cast<uint8_t*>(mapped_data),
-                   static_cast<size_t>(resource_->GetDesc().Width)));
+    data_ = UNSAFE_TODO(base::span(
+        reinterpret_cast<uint8_t*>(mapped_data),
+        static_cast<size_t>(GetD3D12ResourceDesc(resource_.Get()).Width)));
   }
   ~ScopedD3D12ResourceBuffer() override { ScopedD3D12ResourceBuffer::Commit(); }
 
   ScopedD3D12ResourceBuffer(ScopedD3D12ResourceBuffer&) = delete;
   ScopedD3D12ResourceBuffer& operator=(ScopedD3D12ResourceBuffer&) = delete;
 
-  bool Commit() override { return Commit(resource_->GetDesc().Width); }
+  bool Commit() override {
+    return Commit(GetD3D12ResourceDesc(resource_.Get()).Width);
+  }
 
   bool Commit(uint32_t written_size) override {
     if (data_.empty()) {

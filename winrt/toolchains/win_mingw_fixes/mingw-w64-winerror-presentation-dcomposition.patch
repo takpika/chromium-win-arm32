@@ -1,0 +1,24 @@
+mingw-w64 headers: winerror.h defines PRESENTATION_ERROR_LOST and DCOMPOSITION_ERROR_SURFACE_BEING_RENDERED, with the
+Windows SDK's values.
+
+The Windows SDK's winerror.h (shared/winerror.h:59692, :61992) defines both; mingw-w64's has neither. Chromium's
+DirectComposition code checks them (ui/gl/dcomp_presenter.cc, gpu/command_buffer/service/shared_image/
+dcomp_surface_image_backing.cc). Only the two codes in use are added.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/winerror.h b/mingw-w64-headers/include/winerror.h
+index 82eabee..2251aeb 100644
+--- a/mingw-w64-headers/include/winerror.h
++++ b/mingw-w64-headers/include/winerror.h
+@@ -4937,6 +4937,10 @@ __CRT_INLINE HRESULT HRESULT_FROM_WIN32(__LONG32 x) { return x <= 0 ? (HRESULT)x
+ #define IORING_E_CORRUPT _HRESULT_TYPEDEF_(0x80460007)
+ #define IORING_E_COMPLETION_QUEUE_TOO_FULL _HRESULT_TYPEDEF_(0x80460008)
+ 
++/* As in the Windows SDK's winerror.h. */
++#define PRESENTATION_ERROR_LOST _HRESULT_TYPEDEF_(0x88810001L)
++#define DCOMPOSITION_ERROR_SURFACE_BEING_RENDERED _HRESULT_TYPEDEF_(0x88980801L)
++
+ #include <fltwinerror.h>
+ 
+ #undef __IN__WINERROR_

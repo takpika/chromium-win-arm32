@@ -1,0 +1,35 @@
+mingw-w64 headers: sal.h defines __in and __out for C++ with clang, and the legacy annotation __field_ecount.
+
+The Windows SDK's headers still use some legacy (pre-SAL 2) annotations. audioclient.h has __field_ecount
+(audioclient.h:2382), which mingw-w64's sal.h lacks. (ks.h's __drv_aliasesMem and __drv_maxIRQL are only inside its
+#if defined(_NTDDK_) kernel-mode part, which nothing in Chromium enables, so they are not added.) mingw-w64's sal.h
+defines __in and __out, but not in C++ with a GNU compiler, because libstdc++ once used those names; with clang the
+C++ library on this target is libc++, whose headers use neither (third_party/libc++/src/include; its
+src/experimental time zone sources do, but they are not part of Chromium's libc++ build,
+buildtools/third_party/libc++/BUILD.gn). Both are used in C++: __in by code written for the SDK
+(media/renderers/win/media_engine_extension.cc: `__in IUnknown* cancel_cookie`), __out by the SDK's dwrite_2.h
+(`__out IDWriteFontFallback** fontFallback`, dwrite_2.h:324, :425). With clang they are now defined in C++ too;
+__field_ecount is defined empty, as the SDK defines it without its analysis mode.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/sal.h b/mingw-w64-headers/include/sal.h
+index cbbce15..3dbf783 100644
+--- a/mingw-w64-headers/include/sal.h
++++ b/mingw-w64-headers/include/sal.h
+@@ -536,10 +536,14 @@
+ /* FIXME: __in macro conflicts with argument names in libstdc++. For this reason,
+  * we disable it for C++. This should be fixed in libstdc++ so we can uncomment
+  * it in fixed version here. */
+-#if !defined(__cplusplus) || !defined(__GNUC__)
++/* With clang the C++ library here is libc++, which uses neither name; the Windows SDK defines both, and code
++ * written for it uses them. */
++#if !defined(__cplusplus) || !defined(__GNUC__) || defined(__clang__)
+ #define __in
+ #define __out
+ #endif
++/* A legacy annotation the Windows SDK's headers still use (audioclient.h). */
++#define __field_ecount(size)
+ 
+ #define __bcount(size)
+ #define __ecount(size)

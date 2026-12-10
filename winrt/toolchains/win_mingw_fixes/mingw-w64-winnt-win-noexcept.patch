@@ -1,0 +1,34 @@
+mingw-w64 headers: winnt.h defines WIN_NOEXCEPT, as the Windows SDK's does.
+
+The Windows SDK's winnt.h (10.0.26100, um/winnt.h:749-772) defines WIN_NOEXCEPT, the exception specification its
+headers put on functions: noexcept in C++ (for _MSC_VER >= 1900; throw() before), empty in C. Its dwrite.h ends
+DWriteCreateFactory's declaration with it (dwrite.h:5127, the only use in the SDK headers this toolchain installs);
+mingw-w64's winnt.h does not define it, so the declaration does not parse ("expected function body after function
+declarator"). It is defined as the SDK does: noexcept in C++ (this toolchain's C++ is C++20; throw() and noexcept are
+the same specification there), empty in C. The SDK's WIN_NOEXCEPT_PFN (the same on function pointer types) is not
+added: none of the installed SDK headers and no source in the tree uses it.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include), after
+mingw-w64-winnt-declspec-uuid.patch.
+
+diff --git a/mingw-w64-headers/include/winnt.h b/mingw-w64-headers/include/winnt.h
+index 0931cd4..c49430f 100644
+--- a/mingw-w64-headers/include/winnt.h
++++ b/mingw-w64-headers/include/winnt.h
+@@ -228,6 +228,16 @@ extern "C" {
+ #define DECLSPEC_UUID(x)
+ #endif
+ 
++/* As in the Windows SDK's winnt.h: the exception specification its headers put on functions (noexcept in C++, its
++   _MSC_VER >= 1900 form; empty in C). */
++#ifndef WIN_NOEXCEPT
++#ifdef __cplusplus
++#define WIN_NOEXCEPT noexcept
++#else
++#define WIN_NOEXCEPT
++#endif
++#endif
++
+ #ifndef DECLSPEC_NOVTABLE
+ #define DECLSPEC_NOVTABLE
+ #endif

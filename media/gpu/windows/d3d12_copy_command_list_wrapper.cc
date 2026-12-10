@@ -86,8 +86,10 @@ bool D3D12CopyCommandQueueWrapper::CopyBufferToNV12Texture(
     uint32_t y_stride,
     uint32_t uv_offset,
     uint32_t uv_stride) {
-  CHECK_EQ(source_buffer->GetDesc().Dimension, D3D12_RESOURCE_DIMENSION_BUFFER);
-  D3D12_RESOURCE_DESC target_texture_desc = target_texture->GetDesc();
+  CHECK_EQ(GetD3D12ResourceDesc(source_buffer).Dimension,
+           D3D12_RESOURCE_DIMENSION_BUFFER);
+  D3D12_RESOURCE_DESC target_texture_desc =
+      GetD3D12ResourceDesc(target_texture);
 
   // The COPY_SOURCE/COPY_DEST states can be promote/decayed. So the resource
   // barriers are not necessary here. See

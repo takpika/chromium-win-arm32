@@ -28,6 +28,30 @@ struct D3D12HeapProperties {
   constexpr static D3D12_HEAP_PROPERTIES kReadback{D3D12_HEAP_TYPE_READBACK};
 };
 
+// d3d12.h declares the ID3D12 methods that return a structure as returning it
+// by value only `#if defined(_MSC_VER) || !defined(_WIN32)`. For other
+// compilers targeting Windows it declares them with the structure as an
+// out-parameter (returning a pointer to it), which matches how the MSVC ABI
+// passes it. These helpers call whichever form the header declares, as d3dx12
+// does.
+inline D3D12_RESOURCE_DESC GetD3D12ResourceDesc(ID3D12Resource* resource) {
+#if defined(_MSC_VER) || !defined(_WIN32)
+  return resource->GetDesc();
+#else
+  D3D12_RESOURCE_DESC desc;
+  return *resource->GetDesc(&desc);
+#endif
+}
+
+inline LUID GetD3D12AdapterLuid(ID3D12Device* device) {
+#if defined(_MSC_VER) || !defined(_WIN32)
+  return device->GetAdapterLuid();
+#else
+  LUID luid;
+  return *device->GetAdapterLuid(&luid);
+#endif
+}
+
 class D3D11PictureBuffer;
 
 using D3D11FenceAndValue =

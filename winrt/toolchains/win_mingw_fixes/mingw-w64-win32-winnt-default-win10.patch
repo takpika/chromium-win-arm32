@@ -1,0 +1,25 @@
+mingw-w64 headers: _WIN32_WINNT defaults to 0x0A00 (Windows 10), as in the Windows SDK.
+
+When nothing defines _WIN32_WINNT, the Windows SDK's sdkddkver.h sets it to 0x0A00 and NTDDI_VERSION to the latest
+Windows 10/11 version; mingw-w64's _mingw.h sets 0x601 (Windows 7). Chromium defines _WIN32_WINNT for every compile, but
+Skia's SkDWriteNTDDI_VERSION.h #undefs NTDDI_VERSION, _WIN32_WINNT and WINVER before any Windows header so that the
+SDK's dwrite_3.h declares all its interfaces; with mingw-w64's default dwrite_3.h then hides its Windows 10 RS1+
+declarations and Skia's SkScalerContext_win_dw.cpp finds IDWriteFontFace4 incomplete. The default becomes the SDK's.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/_mingw.h b/mingw-w64-headers/include/_mingw.h
+index e3a6f96..305a080 100644
+--- a/mingw-w64-headers/include/_mingw.h
++++ b/mingw-w64-headers/include/_mingw.h
+@@ -267,8 +267,9 @@ limitations in handling dllimport attribute.  */
+ #  define __MINGW_UCRT_ASM_CALL(func)
+ #endif
+ 
++/* The Windows SDK's default (sdkddkver.h): Windows 10. */
+ #ifndef _WIN32_WINNT
+-#define _WIN32_WINNT 0x601
++#define _WIN32_WINNT 0x0A00
+ #endif
+ 
+ #ifndef _INT128_DEFINED

@@ -298,7 +298,8 @@ D3D12VideoEncodeDelegate::Encode(D3D12PictureBuffer picture_buffer,
 
   const gfx::ColorSpace& output_color_space =
       GetEncoderOutputColorSpaceFromInputColorSpace(input_frame_color_space);
-  if (D3D12_RESOURCE_DESC input_frame_desc = picture_buffer.resource->GetDesc();
+  if (D3D12_RESOURCE_DESC input_frame_desc =
+          GetD3D12ResourceDesc(picture_buffer.resource.Get());
       input_frame_desc.Width != input_size_.Width ||
       input_frame_desc.Height != input_size_.Height ||
       input_frame_desc.Format != input_format_ ||

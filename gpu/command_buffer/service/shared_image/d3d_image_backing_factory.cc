@@ -982,8 +982,16 @@ D3DImageBackingFactory::CreateSharedBufferD3D12(const Mailbox& mailbox,
       if (usage.Has(SHARED_IMAGE_USAGE_WEBNN_SHARED_TENSOR_READ)) {
         target_heap_type = D3D12_HEAP_TYPE_READBACK;
       }
+      // d3d12.h declares the value-returning form only for MSVC and
+      // non-Windows targets (`#if defined(_MSC_VER) || !defined(_WIN32)`);
+      // other compilers targeting Windows get the out-parameter form.
+#if defined(_MSC_VER) || !defined(_WIN32)
       heap_desc.Properties =
           d3d12_device_->GetCustomHeapProperties(0, target_heap_type);
+#else
+      d3d12_device_->GetCustomHeapProperties(&heap_desc.Properties, 0,
+                                             target_heap_type);
+#endif
     } else {
       // Discrete adapters cannot directly create shared cross-adapter heaps
       // that are accessible to the CPU. We allocate the backing memory
@@ -1025,7 +1033,11 @@ D3DImageBackingFactory::CreateSharedBufferD3D12(const Mailbox& mailbox,
       return nullptr;
     }
     DCHECK(d3d12_heap);
+#if defined(_MSC_VER) || !defined(_WIN32)
     heap_desc = d3d12_heap->GetDesc();
+#else
+    d3d12_heap->GetDesc(&heap_desc);
+#endif
   } else {
     hr = d3d12_device_->CreateHeap(&heap_desc, IID_PPV_ARGS(&d3d12_heap));
     if (FAILED(hr)) {

@@ -52,8 +52,6 @@
 #    added by mingw-w64 120bc649 after the pinned headers (dawn's d3d_platform.h includes it).
 #  - mingw-w64-winerror-hresult.patch on the installed mingw-w64 headers: winerror.h declares HRESULT on its own,
 #    as the Windows SDK's does (dawn's D3DError.h includes only <winerror.h>).
-#  - mingw-w64-d3d11-fence-flag-operators.patch on the installed mingw-w64 headers: D3D11_FENCE_FLAG gets
-#    DEFINE_ENUM_FLAG_OPERATORS, as in the Windows SDK (dawn's QueueD3D11.cpp combines the flags with |=).
 #  - mingw-w64-xaml-media-dxinterop.patch on the installed mingw-w64 headers: windows.ui.xaml.media.dxinterop.h,
 #    the XAML DirectX interop interfaces (dawn's SwapChainD3D*.cpp hand swap chains to a SwapChainPanel with them).
 #  - mingw-w64-sal-annotations.patch on the installed mingw-w64 headers: sal.h defines _Ret_, _Ret_opt_ and the
@@ -126,6 +124,16 @@
 #    include for the standard library's feature-test macros; it includes libc++'s <version> (below).
 #  - shlobj_core.h, which mingw-w64 does not have: the Windows SDK split most of shlobj.h into it, mingw-w64's
 #    shlobj.h still holds everything; it includes mingw-w64's shlobj.h (below).
+#  - COM API families: the Windows SDK's headers (the toolchain package's 10.0.26100 shared/ and um/ files listed in
+#    windows-sdk-com-headers.sha256, every file sha256-checked) for DirectComposition (and the Direct2D types its
+#    dcomp.h includes), DirectWrite, Media Foundation, audio and kernel streaming, Text Services, CNG, DirectML,
+#    ShellHandwriting and the DirectX headers (d3d11*/d3d12*/dxgi*), instead of mingw-w64's WIDL-generated ones, which
+#    lack or declare differently what Chromium's code for these APIs uses (its D3D12 code also includes the
+#    MIDL-generated DirectX-Headers of third_party/microsoft_dxheaders, which mix with the SDK's, not with
+#    mingw-w64's). The declarations the SDK's headers use that mingw-w64's base headers lack, each a
+#    mingw-w64-*.patch on the installed headers: winnt-declspec-uuid, winnt-win-noexcept, sal-legacy-annotations,
+#    winerror-presentation-dcomposition, win32-winnt-default-win10; coml2api.h forwarding to mingw-w64's objbase.h
+#    (below).
 #  - lib/clang/23/lib/windows/atls.lib: Microsoft's 32-bit ARM ATL runtime (the toolchain package's atls.lib)
 #    bridged to this port's Itanium C++ ABI (below).
 #  - compiler-rt builtins for the toolchains llvm-mingw has none for (below).
@@ -215,11 +223,6 @@ printf '#include <winerror.h>\nHRESULT h = E_FAIL;\n' > "$T/we.c"
 for l in c c++; do
   "$OUT/bin/clang" --target=armv7-w64-windows-gnu -x $l -fsyntax-only "$T/we.c"
 done
-patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
-  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-d3d11-fence-flag-operators.patch"
-# D3D11_FENCE_FLAG values combine with |= in C++.
-printf '#include <windows.h>\n#include <d3d11_3.h>\nvoid f(D3D11_FENCE_FLAG &x) { x |= D3D11_FENCE_FLAG_NON_MONITORED; }\n' > "$T/ff.cc"
-"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/ff.cc"
 patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
   < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-xaml-media-dxinterop.patch"
 # ISwapChainPanelNative hands a swap chain over and ISurfaceImageSourceNativeWithD2D takes a REFRECT, in C++;
@@ -484,6 +487,74 @@ printf '#include <yvals_core.h>\n#ifndef __cpp_lib_three_way_comparison\n#error 
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fms-compatibility -fgnuc-version=4.2.1 -std=c++20 \
   -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE \
   -nostdinc++ -isystem "$SRC/third_party/libc++/src/include" -isystem "$SRC/buildtools/third_party/libc++" -fsyntax-only "$T/yv.cc"
+# COM API families from the Windows SDK. First the base declarations their headers use that mingw-w64's lack (each
+# patch names its users).
+for p in winnt-declspec-uuid winnt-win-noexcept sal-legacy-annotations winerror-presentation-dcomposition win32-winnt-default-win10; do
+  patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-$p.patch"
+done
+# coml2api.h (ui/base/dragdrop/os_exchange_data_provider_win.cc includes it): the SDK splits structured storage out of
+# objbase.h/objidl.h into it; mingw-w64 keeps it there.
+printf '/* coml2api.h (build_llvm_winrt.sh): mingw-w64 has no coml2api.h; its objbase.h and objidl.h hold what the Windows\n   SDK splits into coml2api.h (structured storage). */\n#include <objbase.h>\n' > "$OUT/generic-w64-mingw32/include/coml2api.h"
+# Then the SDK files (under $SDKINC, as for the Windows Runtime above), checked against the manifest and copied over
+# mingw-w64's (shared/x.h and um/x.h to x.h). This includes the DirectX headers (d3d11*.h, d3d12*.h, dxgi*.h, ...),
+# which replace mingw-w64's patched d3d11_3.h too: the SDK's has D3D11_FENCE_FLAG's operators itself.
+M=$SRC/winrt/toolchains/win_mingw_fixes/windows-sdk-com-headers.sha256
+(cd "$SDKINC" && sha256sum --quiet -c "$M")
+while read -r sha f; do
+  cp "$SDKINC/$f" "$I/${f#*/}"
+done < "$M"
+# The build sees the mingw-w64 include directory case-insensitively (winrt/ci/build.sh), this recipe does not: the SDK
+# files include names in Windows' spelling (<D2DErr.h>, <DWrite_2.h>, ...), which the checks below get as forwarders
+# in $T/ci, as the Windows Runtime check above does: one per such name the installed files include whose lower-case
+# file the directory has.
+while read -r sha f; do printf '%s\n' "$I/${f#*/}"; done < "$M" |
+  xargs sed -n 's/^[[:space:]]*#[[:space:]]*include[[:space:]]*[<"]\([^>"]*[A-Z][^>"]*\)[>"].*/\1/p' |
+  tr -d '\r' | sort -u | while read -r n; do
+  l=$(printf %s "$n" | tr A-Z a-z)
+  if [ -e "$I/$l" ] && [ ! -e "$I/$n" ]; then mkdir -p "$T/ci/$(dirname "$n")"; printf '#include <%s>\n' "$l" > "$T/ci/$n"; fi
+done
+# Each family's header compiles with the Microsoft-mode flags Chromium's Windows compiles use, with what Chromium
+# takes from it: an SDK interface's IID by __uuidof, the DirectComposition error code, DirectX declarations mingw-w64's
+# headers lacked or declared differently, a struct-returning D3D12 method in the out-parameter form the SDK declares
+# for compilers without _MSC_VER, legacy SAL in C++; and DirectWrite's Windows 10 interfaces after Skia's #undef of the
+# version macros.
+cat > "$T/com.cc" <<'EOF'
+#include <windows.h>
+#include <dcomp.h>
+#include <dwrite_3.h>
+#include <mfapi.h>
+#include <mfidl.h>
+#include <mfcontentdecryptionmodule.h>
+#include <audioclient.h>
+#include <audioclientactivationparams.h>
+#include <ks.h>
+#include <ksmedia.h>
+#include <msctf.h>
+#include <ncrypt.h>
+#include <bcrypt.h>
+#include <directml.h>
+#include <shellhandwriting.h>
+#include <coml2api.h>
+#include <d3d11.h>
+#include <d3d12.h>
+#include <d3d11on12.h>
+#include <d3d11_3.h>
+static_assert(__uuidof(IDCompositionVisual3).Data1 != 0, "SDK interface without an IID");
+static_assert(PRESENTATION_ERROR_LOST == (HRESULT)0x88810001L, "");
+static_assert(D3D12_COMMAND_LIST_TYPE_NONE == -1, "");
+bool same(const RECT &a, const RECT &b) { return a == b && !(a != b); }
+void f(__in IUnknown *u, __out IUnknown **o) { *o = u; }
+HRESULT g(ID3D11On12Device1 *d, ID3D12Device **p) { return d->GetD3D12Device(IID_PPV_ARGS(p)); }
+void h(D3D11_FENCE_FLAG &x) { x |= D3D11_FENCE_FLAG_NON_MONITORED; }
+#if !defined(_MSC_VER)
+UINT64 w(ID3D12Resource *r) { D3D12_RESOURCE_DESC d; return r->GetDesc(&d)->Width; }
+#endif
+EOF
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fms-compatibility -fgnuc-version=4.2.1 -std=c++20 \
+  -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNTDDI_VERSION=NTDDI_WIN11_GE -I "$T/ci" -fsyntax-only "$T/com.cc"
+printf '#undef NTDDI_VERSION\n#undef _WIN32_WINNT\n#undef WINVER\n#include <windows.h>\n#include <dwrite_3.h>\nUINT32 f(IDWriteFontFace4 *f) { return f->GetGlyphImageFormats(); }\n' > "$T/dw.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fms-compatibility -fgnuc-version=4.2.1 -std=c++20 \
+  -I "$T/ci" -fsyntax-only "$T/dw.cc"
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
 # toolchain's (the build host's CPU), the V8 snapshot toolchain's (v8/gni/snapshot_toolchain.gni: 32-bit ARM Linux,

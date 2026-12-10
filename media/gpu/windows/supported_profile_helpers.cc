@@ -13,6 +13,7 @@
 #include "media/base/media_switches.h"
 #include "media/base/video_codecs.h"
 #include "media/gpu/windows/av1_guids.h"
+#include "media/gpu/windows/d3d12_helpers.h"
 
 namespace media {
 
@@ -138,7 +139,7 @@ class D3D12VideoDeviceWrapper : public D3DVideoDeviceWrapper {
       return 0;
     }
 
-    const LUID adapter_luid = d3d12_device->GetAdapterLuid();
+    const LUID adapter_luid = GetD3D12AdapterLuid(d3d12_device.Get());
 
     ComDXGIFactory4 dxgi_factory4;
     if (FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&dxgi_factory4))) ||
