@@ -1,0 +1,22 @@
+mingw-w64 headers: cryptuiapi.h includes prsht.h, as the Windows SDK's does.
+
+The Windows SDK's cryptuiapi.h (10.0.26100, um/cryptuiapi.h:24-26) includes wintrust.h, wincrypt.h and prsht.h;
+mingw-w64's (and upstream mingw-w64's as of 2026-12-10) includes only the first two, yet uses prsht.h's types
+(CRYPTUI_VIEWCERTIFICATE_STRUCTW's LPCPROPSHEETPAGEW rgPropSheetPages). With WIN32_LEAN_AND_MEAN, which Chromium
+defines, <windows.h> does not bring prsht.h in, so chrome/browser/ui/views/certificate_viewer_win.cc stops on "unknown
+type name 'LPCPROPSHEETPAGEW'". The include is added after wincrypt.h, where the SDK has it.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/cryptuiapi.h b/mingw-w64-headers/include/cryptuiapi.h
+index bd5967f..adcff73 100644
+--- a/mingw-w64-headers/include/cryptuiapi.h
++++ b/mingw-w64-headers/include/cryptuiapi.h
+@@ -9,6 +9,7 @@
+ #include <_mingw_unicode.h>
+ #include <wintrust.h>
+ #include <wincrypt.h>
++#include <prsht.h>
+ 
+ #ifdef __cplusplus
+ extern "C" {
