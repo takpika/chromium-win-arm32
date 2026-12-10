@@ -62,7 +62,7 @@
 #ifndef ABSL_TIME_TIME_H_
 #define ABSL_TIME_TIME_H_
 
-#if !defined(_MSC_VER)
+#if !defined(_WIN32)
 #include <sys/time.h>
 #else
 // We don't include `winsock2.h` because it drags in `windows.h` and friends,
