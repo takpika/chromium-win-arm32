@@ -127,7 +127,8 @@
 #  - COM API families: the Windows SDK's headers (the toolchain package's 10.0.26100 shared/ and um/ files listed in
 #    windows-sdk-com-headers.sha256, every file sha256-checked) for DirectComposition (and the Direct2D types its
 #    dcomp.h includes), DirectWrite, Media Foundation, audio and kernel streaming, Text Services, CNG, DirectML,
-#    ShellHandwriting and the DirectX headers (d3d11*/d3d12*/dxgi*), instead of mingw-w64's WIDL-generated ones, which
+#    ShellHandwriting, UI Automation (uiautomationclient.h, uiautomationcore.h) and the DirectX headers (d3d11*/d3d12*/
+#    dxgi*), instead of mingw-w64's WIDL-generated ones, which
 #    lack or declare differently what Chromium's code for these APIs uses (its D3D12 code also includes the
 #    MIDL-generated DirectX-Headers of third_party/microsoft_dxheaders, which mix with the SDK's, not with
 #    mingw-w64's). The declarations the SDK's headers use that mingw-w64's base headers lack, each a
@@ -539,6 +540,7 @@ cat > "$T/com.cc" <<'EOF'
 #include <d3d12.h>
 #include <d3d11on12.h>
 #include <d3d11_3.h>
+#include <uiautomation.h>
 static_assert(__uuidof(IDCompositionVisual3).Data1 != 0, "SDK interface without an IID");
 static_assert(PRESENTATION_ERROR_LOST == (HRESULT)0x88810001L, "");
 static_assert(D3D12_COMMAND_LIST_TYPE_NONE == -1, "");
@@ -546,6 +548,9 @@ bool same(const RECT &a, const RECT &b) { return a == b && !(a != b); }
 void f(__in IUnknown *u, __out IUnknown **o) { *o = u; }
 HRESULT g(ID3D11On12Device1 *d, ID3D12Device **p) { return d->GetD3D12Device(IID_PPV_ARGS(p)); }
 void h(D3D11_FENCE_FLAG &x) { x |= D3D11_FENCE_FLAG_NON_MONITORED; }
+BulletStyle b = BulletStyle_FilledRoundBullet;
+static_assert(UIA_ActiveTextPositionChangedEventId == 20036, "");
+HRESULT c(IUIAutomationClientInfo *i) { return i ? S_OK : E_POINTER; }
 #if !defined(_MSC_VER)
 UINT64 w(ID3D12Resource *r) { D3D12_RESOURCE_DESC d; return r->GetDesc(&d)->Width; }
 #endif
