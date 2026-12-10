@@ -321,9 +321,12 @@ struct SameSizeAsLayoutObject : public GarbageCollected<SameSizeAsLayoutObject>,
                                 ImageResourceObserver,
                                 DisplayItemClient {
   // Normally these additional bitfields can use the gap between
-  // DisplayItemClient and bitfields_.
-  uint8_t additional_bitfields_;
-  uint16_t additional_bitfields2_;
+  // DisplayItemClient and bitfields_. They are unsigned bit-fields, as in
+  // LayoutObject: with MS-compatible bit-field layout (-mms-bitfields, the
+  // default of MinGW targets) a bit-field does not use that gap where a plain
+  // integer member does.
+  unsigned additional_bitfields_ : 8;
+  unsigned additional_bitfields2_ : 16;
 #if DCHECK_IS_ON()
   unsigned debug_bitfields_;
 #endif
