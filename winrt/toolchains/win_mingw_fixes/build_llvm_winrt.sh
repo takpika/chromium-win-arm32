@@ -138,7 +138,8 @@
 #    windows-sdk-com-headers.sha256, every file sha256-checked) for DirectComposition (and the Direct2D types its
 #    dcomp.h includes), DirectWrite, Media Foundation (with codecapi.h and DirectShow's strmif.h), audio and kernel
 #    streaming, Text Services, CNG, DirectML,
-#    ShellHandwriting, UI Automation (uiautomationclient.h, uiautomationcore.h), GameInput and the DirectX headers
+#    ShellHandwriting, UI Automation (uiautomationclient.h, uiautomationcore.h), GameInput, Windows Hello's
+#    UserConsentVerifier interop and the DirectX headers
 #    (d3d11*/d3d12*/dxgi*), instead of mingw-w64's WIDL-generated ones, which
 #    lack or declare differently what Chromium's code for these APIs uses (its D3D12 code also includes the
 #    MIDL-generated DirectX-Headers of third_party/microsoft_dxheaders, which mix with the SDK's, not with
@@ -588,6 +589,7 @@ cat > "$T/com.cc" <<'EOF'
 #include <d3d11_3.h>
 #include <uiautomation.h>
 #include <gameinput.h>
+#include <userconsentverifierinterop.h>
 static_assert(__uuidof(IDCompositionVisual3).Data1 != 0, "SDK interface without an IID");
 static_assert(PRESENTATION_ERROR_LOST == (HRESULT)0x88810001L, "");
 static_assert(D3D12_COMMAND_LIST_TYPE_NONE == -1, "");
@@ -600,6 +602,8 @@ static_assert(UIA_ActiveTextPositionChangedEventId == 20036, "");
 HRESULT c(IUIAutomationClientInfo *i) { return i ? S_OK : E_POINTER; }
 decltype(&GameInputCreate) gi = nullptr;
 static_assert(GameInputKindGamepad != 0, "");
+static_assert(__uuidof(IUserConsentVerifierInterop).Data1 == 0x39E050C3, "");
+HRESULT ucv(IUserConsentVerifierInterop *i, HWND w, HSTRING m, void **o) { return i->RequestVerificationForWindowAsync(w, m, IID_IUnknown, o); }
 #if !defined(_MSC_VER)
 UINT64 w(ID3D12Resource *r) { D3D12_RESOURCE_DESC d; return r->GetDesc(&d)->Width; }
 #endif
