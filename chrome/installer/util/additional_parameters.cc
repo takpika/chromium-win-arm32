@@ -211,6 +211,8 @@ std::wstring GetChannelIdentifier(version_info::Channel channel,
   static constexpr std::wstring_view kArchSuffix = L"-arch_x86";
 #elif defined(ARCH_CPU_ARM64)
   static constexpr std::wstring_view kArchSuffix = L"-arch_arm64";
+#elif defined(ARCH_CPU_ARMEL)
+  static constexpr std::wstring_view kArchSuffix = L"-arch_arm";
 #else
 #error unsupported processor architecture.
 #endif
@@ -249,6 +251,8 @@ std::wstring GetChannelIdentifier(version_info::Channel channel,
       return L"stable-arch_x86";
 #elif defined(ARCH_CPU_ARM64)
       return L"arm64-stable";
+#elif defined(ARCH_CPU_ARMEL)
+      return L"stable-arch_arm";
 #else
 #error unsupported processor architecture.
 #endif
