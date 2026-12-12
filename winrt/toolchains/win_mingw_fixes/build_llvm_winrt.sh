@@ -56,6 +56,8 @@
 #    profile type flag PT_ROAMING_PREEXISTING, as the SDK's does.
 #  - mingw-w64-esent-self-contained.patch on the installed mingw-w64 headers: esent.h includes the _mingw.h whose macros
 #    it uses, and defines the generic JetGetTableColumnInfo (its A/W selector redefined the W name).
+#  - mingw-w64-stdlib-thread-local-invalid-parameter-handler.patch on the installed mingw-w64 headers: with the UCRT,
+#    stdlib.h declares _set_thread_local_invalid_parameter_handler, as the SDK's does.
 #  - mingw-w64-intshcut-uuid.patch on the installed mingw-w64 headers: intshcut.h gives IUniformResourceLocatorW its
 #    IID for __uuidof (__CRT_UUID_DECL), as the SDK's declares it.
 #  - mingw-w64-stat-msvcrt.patch on the installed mingw-w64 headers: POSIX stat/fstat/wstat redirect to the
@@ -228,6 +230,13 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 # JetGetTableColumnInfo is declared.
 printf '#define JET_UNICODE\n#include <esent.h>\nJET_COLUMNID c;\nvoid *f = (void *)JetGetTableColumnInfo;\n' > "$T/es.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/es.cc"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-stdlib-thread-local-invalid-parameter-handler.patch"
+# The UCRT's per-thread invalid parameter handler is declared (devtools_pipe.cc, devtools_pipe_handler.cc).
+printf '#include <stdlib.h>\n_invalid_parameter_handler f(_invalid_parameter_handler h) { return _set_thread_local_invalid_parameter_handler(h); }\n' > "$T/ip.c"
+for l in c c++; do
+  "$OUT/bin/clang" --target=armv7-w64-windows-gnu -x $l -fsyntax-only "$T/ip.c"
+done
 patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
   < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-intshcut-uuid.patch"
 # __uuidof(IUniformResourceLocatorW) has a GUID with the Microsoft-mode flags Chromium's Windows compiles use (the

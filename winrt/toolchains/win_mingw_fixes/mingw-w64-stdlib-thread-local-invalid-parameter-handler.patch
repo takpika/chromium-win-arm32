@@ -1,0 +1,27 @@
+mingw-w64 headers: with the UCRT, stdlib.h declares _set_thread_local_invalid_parameter_handler, as the SDK's does.
+
+The Windows SDK's UCRT stdlib.h (10.0.26100, ucrt/stdlib.h:179) declares _set_thread_local_invalid_parameter_handler
+(and its getter) next to _set_invalid_parameter_handler; mingw-w64's stdlib.h (and upstream mingw-w64's as of
+2026-12-12) declares only the process-wide _set_/_get_invalid_parameter_handler. This port links Microsoft's static
+UCRT, which defines the function (llvm-nm of the toolchain package's 10.0.22621 ucrt/arm/libucrt.lib: T
+_set_thread_local_invalid_parameter_handler). components/devtools/devtools_pipe/devtools_pipe.cc and
+content/browser/devtools/devtools_pipe_handler.cc call it (a scoped per-thread override) and stop on "use of
+undeclared identifier". The setter is declared, under _UCRT as mingw-w64 marks other UCRT-only functions, after
+_get_invalid_parameter_handler; the getter is not (no user).
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/stdlib.h b/mingw-w64-headers/include/stdlib.h
+index c4c2ff0..df2de3e 100644
+--- a/mingw-w64-headers/include/stdlib.h
++++ b/mingw-w64-headers/include/stdlib.h
+@@ -108,6 +108,9 @@ _CRTIMP int __cdecl ___mb_cur_max_func(void);
+   typedef void (__cdecl *_invalid_parameter_handler)(const wchar_t *,const wchar_t *,const wchar_t *,unsigned int,uintptr_t);
+   _CRTIMP _invalid_parameter_handler __cdecl _set_invalid_parameter_handler(_invalid_parameter_handler _Handler);
+   _CRTIMP _invalid_parameter_handler __cdecl _get_invalid_parameter_handler(void);
++#ifdef _UCRT
++  _CRTIMP _invalid_parameter_handler __cdecl _set_thread_local_invalid_parameter_handler(_invalid_parameter_handler _Handler);
++#endif
+ 
+ #ifndef _CRT_ERRNO_DEFINED
+ #define _CRT_ERRNO_DEFINED
