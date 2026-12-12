@@ -56,6 +56,8 @@
 #    profile type flag PT_ROAMING_PREEXISTING, as the SDK's does.
 #  - mingw-w64-esent-self-contained.patch on the installed mingw-w64 headers: esent.h includes the _mingw.h whose macros
 #    it uses, and defines the generic JetGetTableColumnInfo (its A/W selector redefined the W name).
+#  - mingw-w64-intshcut-uuid.patch on the installed mingw-w64 headers: intshcut.h gives IUniformResourceLocatorW its
+#    IID for __uuidof (__CRT_UUID_DECL), as the SDK's declares it.
 #  - mingw-w64-stat-msvcrt.patch on the installed mingw-w64 headers: POSIX stat/fstat/wstat redirect to the
 #    Microsoft CRT's _stat64i32 etc. (the static CRT the images link), not to mingw-w64 runtime wrappers.
 #  - mingw-w64-dxprogrammablecapture.patch on the installed mingw-w64 headers: dxprogrammablecapture.h,
@@ -226,6 +228,13 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 # JetGetTableColumnInfo is declared.
 printf '#define JET_UNICODE\n#include <esent.h>\nJET_COLUMNID c;\nvoid *f = (void *)JetGetTableColumnInfo;\n' > "$T/es.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/es.cc"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-intshcut-uuid.patch"
+# __uuidof(IUniformResourceLocatorW) has a GUID with the Microsoft-mode flags Chromium's Windows compiles use (the
+# importer's IID_PPV_ARGS).
+printf '#include <windows.h>\n#include <intshcut.h>\nconst GUID &g = __uuidof(IUniformResourceLocatorW);\n' > "$T/is.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fms-compatibility -fgnuc-version=4.2.1 -std=c++20 \
+  -fsyntax-only "$T/is.cc"
 patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
   < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-stat-msvcrt.patch"
 # struct stat has the layout of the CRT structure each redirect now names, in the four configurations

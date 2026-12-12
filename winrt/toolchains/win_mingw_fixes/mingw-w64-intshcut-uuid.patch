@@ -1,0 +1,27 @@
+mingw-w64 headers: intshcut.h gives IUniformResourceLocatorW its IID for __uuidof, as the Windows SDK's does.
+
+mingw-w64's intshcut.h (and upstream mingw-w64's as of 2026-12-12) declares IUniformResourceLocatorA/W with
+DECLARE_INTERFACE_ and no __CRT_UUID_DECL, so __uuidof(IUniformResourceLocatorW) has no GUID; the Windows SDK's
+intshcut.h (10.0.26100) declares it with DECLARE_INTERFACE_IID_(IUniformResourceLocatorW, IUnknown,
+"cabb0da0-da57-11cf-9974-0020afd79762"), the IID mingw-w64's own isguids.h has as IID_IUniformResourceLocatorW.
+chrome/utility/importer/ie_importer_win.cc and chrome/browser/importer/ie_importer_browsertest_win.cc pass
+IID_PPV_ARGS of a ComPtr<IUniformResourceLocator> (the W interface) and stop on "cannot call operator __uuidof on a type
+with no GUID". The association is added after the W interface, as mingw-w64's WIDL-generated headers place theirs
+(#ifdef __CRT_UUID_DECL). The A interface is left as is: no user.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/intshcut.h b/mingw-w64-headers/include/intshcut.h
+index 9126d4c..20bc20f 100644
+--- a/mingw-w64-headers/include/intshcut.h
++++ b/mingw-w64-headers/include/intshcut.h
+@@ -81,6 +81,9 @@ extern "C" {
+     STDMETHOD(GetURL)(THIS_ LPWSTR *ppszURL) PURE;
+     STDMETHOD(InvokeCommand)(THIS_ PURLINVOKECOMMANDINFOW purlici) PURE;
+   };
++#ifdef __CRT_UUID_DECL
++__CRT_UUID_DECL(IUniformResourceLocatorW, 0xcabb0da0, 0xda57, 0x11cf, 0x99,0x74, 0x00,0x20,0xaf,0xd7,0x97,0x62)
++#endif
+ 
+ #define IUniformResourceLocator __MINGW_NAME_AW(IUniformResourceLocator)
+ 
