@@ -139,13 +139,14 @@
 #    dcomp.h includes), DirectWrite, Media Foundation (with codecapi.h and DirectShow's strmif.h), audio and kernel
 #    streaming, Text Services, CNG, DirectML,
 #    ShellHandwriting, UI Automation (uiautomationclient.h, uiautomationcore.h), GameInput, Windows Hello's
-#    UserConsentVerifier interop and the DirectX headers
+#    UserConsentVerifier interop, Network Diagnostics (ndfapi.h, ndattrib.h) and the DirectX headers
 #    (d3d11*/d3d12*/dxgi*), instead of mingw-w64's WIDL-generated ones, which
 #    lack or declare differently what Chromium's code for these APIs uses (its D3D12 code also includes the
 #    MIDL-generated DirectX-Headers of third_party/microsoft_dxheaders, which mix with the SDK's, not with
 #    mingw-w64's). The declarations the SDK's headers use that mingw-w64's base headers lack, each a
 #    mingw-w64-*.patch on the installed headers: winnt-declspec-uuid, winnt-win-noexcept, sal-legacy-annotations,
-#    winerror-presentation-dcomposition, win32-winnt-default-win10; coml2api.h forwarding to mingw-w64's objbase.h;
+#    winerror-presentation-dcomposition, win32-winnt-default-win10, winnt-deprecated-stdapi, winsock2-ipproto-type;
+#    coml2api.h forwarding to mingw-w64's objbase.h;
 #    windows-sdk-codecapi-guidstruct-compiler-check.patch on the SDK's codecapi.h (below).
 #  - lib/clang/23/lib/windows/atls.lib: Microsoft's 32-bit ARM ATL runtime (the toolchain package's atls.lib)
 #    bridged to this port's Itanium C++ ABI (below).
@@ -535,7 +536,8 @@ printf '#include <yvals_core.h>\n#ifndef __cpp_lib_three_way_comparison\n#error 
   -nostdinc++ -isystem "$SRC/third_party/libc++/src/include" -isystem "$SRC/buildtools/third_party/libc++" -fsyntax-only "$T/yv.cc"
 # COM API families from the Windows SDK. First the base declarations their headers use that mingw-w64's lack (each
 # patch names its users).
-for p in winnt-declspec-uuid winnt-win-noexcept sal-legacy-annotations winerror-presentation-dcomposition win32-winnt-default-win10; do
+for p in winnt-declspec-uuid winnt-win-noexcept sal-legacy-annotations winerror-presentation-dcomposition win32-winnt-default-win10 \
+         winnt-deprecated-stdapi winsock2-ipproto-type; do
   patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-$p.patch"
 done
 # coml2api.h (ui/base/dragdrop/os_exchange_data_provider_win.cc includes it): the SDK splits structured storage out of
@@ -620,6 +622,11 @@ printf '#include <windows.h>\n#include <codecapi.h>\n#include <strmif.h>\nconst 
 printf '#undef NTDDI_VERSION\n#undef _WIN32_WINNT\n#undef WINVER\n#include <windows.h>\n#include <dwrite_3.h>\nUINT32 f(IDWriteFontFace4 *f) { return f->GetGlyphImageFormats(); }\n' > "$T/dw.cc"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fms-compatibility -fgnuc-version=4.2.1 -std=c++20 \
   -I "$T/ci" -fsyntax-only "$T/dw.cc"
+# ndfapi.h after <winsock2.h>, as chrome/browser/net/net_error_diagnostics_dialog_win.cc includes it: its declarations
+# use DEPRECATED_STDAPI, and with winsock2.h's __CSADDR_DEFINED__ the IPPROTO type.
+printf '#include <windows.h>\n#include <winsock2.h>\n#include <ndfapi.h>\nHRESULT f(LPCWSTR u, NDFHANDLE *h) { return NdfCreateWebIncident(u, h); }\n' > "$T/nd.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fms-extensions -fms-compatibility -fgnuc-version=4.2.1 -std=c++20 \
+  -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00 -DNTDDI_VERSION=NTDDI_WIN11_GE -I "$T/ci" -fsyntax-only "$T/nd.cc"
 # compiler-rt builtins that llvm-mingw (Windows runtimes for its *-windows-gnu targets only) does not ship but
 # the build links from $OUT/lib/clang/23/lib (build/config/clang/BUILD.gn clang_lib): the Linux host
 # toolchain's (the build host's CPU), the V8 snapshot toolchain's (v8/gni/snapshot_toolchain.gni: 32-bit ARM Linux,

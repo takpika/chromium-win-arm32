@@ -1,0 +1,23 @@
+mingw-w64 headers: winnt.h defines DEPRECATED_STDAPI, as the Windows SDK's does.
+
+The Windows SDK's winnt.h (10.0.26100, um/winnt.h:803) defines
+`DEPRECATED_STDAPI(message)` as `EXTERN_C __declspec(deprecated(message)) HRESULT STDAPICALLTYPE`; mingw-w64's (and
+upstream mingw-w64's as of 2026-12-12) has STDAPI and STDAPI_ but not this one. Its user is the SDK's ndfapi.h, which
+this toolchain installs (windows-sdk-com-headers.sha256): it declares the Ndf* functions with it, and
+chrome/browser/net/net_error_diagnostics_dialog_win.cc includes <ndfapi.h>. The define is added after STDAPI_, with
+the SDK's expansion (mingw-w64's STDAPICALLTYPE is WINAPI, as STDAPI uses).
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/winnt.h b/mingw-w64-headers/include/winnt.h
+index c49430f..7bbc9c6 100644
+--- a/mingw-w64-headers/include/winnt.h
++++ b/mingw-w64-headers/include/winnt.h
+@@ -489,6 +489,7 @@ typedef PVOID HANDLE;
+ 
+ #define STDAPI EXTERN_C HRESULT WINAPI
+ #define STDAPI_(type) EXTERN_C type WINAPI
++#define DEPRECATED_STDAPI(message) EXTERN_C __declspec(deprecated(message)) HRESULT STDAPICALLTYPE
+ 
+ #define STDMETHODIMP HRESULT WINAPI
+ #define STDMETHODIMP_(type) type WINAPI

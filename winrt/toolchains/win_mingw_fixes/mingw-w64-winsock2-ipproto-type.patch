@@ -1,0 +1,24 @@
+mingw-w64 headers: winsock2.h declares the IPPROTO type, as the Windows SDK's ws2def.h does.
+
+The Windows SDK's ws2def.h (10.0.26100, shared/ws2def.h:444-502) declares the IP protocol numbers as an enum,
+`typedef enum { IPPROTO_HOPOPTS = 0, ... } IPPROTO, *PIPROTO;`; mingw-w64 (and upstream mingw-w64 as of 2026-12-12)
+has the IPPROTO_* values as int macros in winsock2.h and no IPPROTO type. Its user is the SDK's ndfapi.h, which this
+toolchain installs (windows-sdk-com-headers.sha256): NdfCreateInboundIncident takes an `IPPROTO protocol` (declared
+when winsock2.h has defined __CSADDR_DEFINED__), and chrome/browser/net/net_error_diagnostics_dialog_win.cc includes
+<winsock2.h> and <ndfapi.h>. `typedef int IPPROTO;` is added after the IPPROTO_* macros: the type the enum has (int),
+without the enumerators, which mingw-w64 keeps as macros.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/winsock2.h b/mingw-w64-headers/include/winsock2.h
+index ec176a3..11a73b1 100644
+--- a/mingw-w64-headers/include/winsock2.h
++++ b/mingw-w64-headers/include/winsock2.h
+@@ -114,6 +114,7 @@ extern "C" {
+ 
+ #define IPPROTO_RAW 255
+ #define IPPROTO_MAX 256
++typedef int IPPROTO;
+ 
+ #define IPPORT_ECHO 7
+ #define IPPORT_DISCARD 9
