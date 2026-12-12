@@ -54,6 +54,8 @@
 #    SDK's does not (through <security.h> it made UNICODE_STRING and STRING ntsecapi.h's LSA aliases).
 #  - mingw-w64-userenv-pt-roaming-preexisting.patch on the installed mingw-w64 headers: userenv.h defines the
 #    profile type flag PT_ROAMING_PREEXISTING, as the SDK's does.
+#  - mingw-w64-esent-self-contained.patch on the installed mingw-w64 headers: esent.h includes the _mingw.h whose macros
+#    it uses, and defines the generic JetGetTableColumnInfo (its A/W selector redefined the W name).
 #  - mingw-w64-stat-msvcrt.patch on the installed mingw-w64 headers: POSIX stat/fstat/wstat redirect to the
 #    Microsoft CRT's _stat64i32 etc. (the static CRT the images link), not to mingw-w64 runtime wrappers.
 #  - mingw-w64-dxprogrammablecapture.patch on the installed mingw-w64 headers: dxprogrammablecapture.h,
@@ -218,6 +220,12 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 # PT_ROAMING_PREEXISTING has the SDK's value.
 printf '#include <windows.h>\n#include <userenv.h>\n_Static_assert(PT_ROAMING_PREEXISTING == 0x00000008, "");\n' > "$T/ue.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/ue.c"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-esent-self-contained.patch"
+# esent.h compiles first in a C++ file, as chrome/utility/importer/edge_database_reader_win.h includes it, and
+# JetGetTableColumnInfo is declared.
+printf '#define JET_UNICODE\n#include <esent.h>\nJET_COLUMNID c;\nvoid *f = (void *)JetGetTableColumnInfo;\n' > "$T/es.cc"
+"$OUT/bin/clang" --target=armv7-w64-windows-gnu -fsyntax-only "$T/es.cc"
 patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
   < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-stat-msvcrt.patch"
 # struct stat has the layout of the CRT structure each redirect now names, in the four configurations

@@ -1,0 +1,36 @@
+mingw-w64 headers: esent.h includes _mingw.h, whose macros it uses, and defines the generic JetGetTableColumnInfo.
+
+Two defects of mingw-w64's esent.h (and upstream mingw-w64's as of 2026-12-12):
+- It includes only _mingw_unicode.h but uses the base macros of _mingw.h (__LONG32 in `typedef unsigned __LONG32
+  JET_COLUMNID;`, __C89_NAMELESS, ...), so it compiles only after another header has included _mingw.h. The Windows
+  SDK's esent.h compiles on its own; chrome/utility/importer/edge_database_reader_win.h includes <esent.h> first and
+  stops on "expected ';' after top level declarator" at JET_COLUMNID. _mingw.h is included before _mingw_unicode.h.
+- Its A/W selector for JetGetTableColumnInfo is misspelled: `#define JetGetTableColumnInfoW
+  __MINGW_NAME_AW(JetGetTableColumnInfo)` redefines the W name instead of defining the generic one, so
+  JetGetTableColumnInfo, which every other Jet* function has and the SDK defines (um/esent.h:4770/4772:
+  JetGetTableColumnInfoW or ...A), is undeclared; chrome/utility/importer/edge_database_reader_win.cc calls it. The
+  macro name becomes JetGetTableColumnInfo, as for the other functions.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/include/esent.h b/mingw-w64-headers/include/esent.h
+index 2cd3bb7..9cb8bec 100644
+--- a/mingw-w64-headers/include/esent.h
++++ b/mingw-w64-headers/include/esent.h
+@@ -6,6 +6,7 @@
+ #ifndef _INC_ESENT
+ #define _INC_ESENT
+ 
++#include <_mingw.h>
+ #include <_mingw_unicode.h>
+ 
+ #ifdef __cplusplus
+@@ -2331,7 +2332,7 @@ JET_ERR JET_API JetGetTableColumnInfoW(
+   unsigned __LONG32 InfoLevel
+ );
+ 
+-#define JetGetTableColumnInfoW __MINGW_NAME_AW(JetGetTableColumnInfo)
++#define JetGetTableColumnInfo __MINGW_NAME_AW(JetGetTableColumnInfo)
+ 
+ JET_ERR JET_API JetGetTableIndexInfoA(
+   JET_SESID sesid,
