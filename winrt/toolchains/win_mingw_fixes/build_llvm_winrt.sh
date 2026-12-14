@@ -109,6 +109,8 @@
 #    SO_RANDOMIZE_PORT, IP_RECVECN and IPV6_RECVECN, as the Windows SDK's ws2def.h and ws2ipdef.h do (net's sockets).
 #  - mingw-w64-ws2tcpip-ai-dns-only.patch on the installed mingw-w64 headers: ws2tcpip.h defines AI_DNS_ONLY, as the
 #    Windows SDK's ws2def.h does (net's system host resolver).
+#  - mingw-w64-ws2tcpip-gai-strerror-inline.patch on the installed mingw-w64 headers: ws2tcpip.h defines
+#    gai_strerrorA/W inline with the SDK's bodies (Microsoft's ws2_32.lib has no such functions).
 #  - mingw-w64-netioapi-connectivity-hint.patch on the installed mingw-w64 headers: nldef.h defines the network
 #    connectivity hint types and netioapi.h declares GetNetworkConnectivityHint, as the Windows SDK's do (net's
 #    change notifier, the updater's network fetcher).
@@ -408,6 +410,16 @@ patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
 # The resolver flag is defined with the SDK's value, as net's resolver uses it.
 printf '#include <winsock2.h>\n#include <ws2tcpip.h>\nvoid f(struct addrinfo *h) { h->ai_flags |= AI_DNS_ONLY; }\n_Static_assert(AI_DNS_ONLY == 0x10, "");\n' > "$T/dns.c"
 "$OUT/bin/clang" --target=armv7-w64-windows-gnu -D_WIN32_WINNT=0x0A00 -fsyntax-only "$T/dns.c"
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-ws2tcpip-gai-strerror-inline.patch"
+# gai_strerror (A and W) is defined in every translation unit that calls it, C and C++ (boringssl's socket_helper.cc,
+# net's host_resolver_system_task.cc): no reference to an external gai_strerrorA/W is left for the link.
+printf '#include <winsock2.h>\n#include <ws2tcpip.h>\nconst char *a(int e) { return gai_strerrorA(e); }\nconst WCHAR *w(int e) { return gai_strerrorW(e); }\n' > "$T/gai.c"
+for l in c c++; do
+  "$OUT/bin/clang" --target=armv7-w64-windows-gnu -D_CRTIMP= -x $l -c "$T/gai.c" -o "$T/gai.o"
+  "$OUT/bin/llvm-nm" "$T/gai.o" | sed -n '/gai_strerror/p'
+  if "$OUT/bin/llvm-nm" -u "$T/gai.o" | grep -q gai_strerror; then exit 1; fi
+done
 patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
   < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-netioapi-connectivity-hint.patch"
 # The connectivity hint is declared through <iphlpapi.h> and read as net's change notifier reads it.

@@ -1,0 +1,63 @@
+mingw-w64 headers: ws2tcpip.h defines gai_strerrorA/W inline, with the Windows SDK's bodies.
+
+The Windows SDK's ws2tcpip.h (10.0.26100, um/WS2tcpip.h) defines gai_strerrorA and gai_strerrorW inline
+(WS2TCPIP_INLINE: FormatMessage of the error code into a static buffer); Microsoft's ws2_32.lib is an import library
+and has no such functions (llvm-nm of the toolchain package's 10.0.22621 um/arm/ws2_32.lib). mingw-w64's ws2tcpip.h
+only declares them, and a MinGW link takes them from mingw-w64's libws2_32.a, which defines them (llvm-nm of
+llvm-mingw's armv7-w64-mingw32/lib/libws2_32.a: T gai_strerrorA, T gai_strerrorW). This port links Microsoft's
+libraries, so every image whose code calls gai_strerror stops on "undefined symbol: gai_strerrorA" (setup.exe:
+boringssl's crypto/bio/socket_helper.cc; net's host_resolver_system_task.cc calls it too).
+The declarations become definitions with the SDK's bodies, through mingw-w64's __mingw_ovr (inline in C++, static
+inline in C), as the SDK defines them inline.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include), after
+mingw-w64-getaddrinfoexcancel.patch and mingw-w64-ws2tcpip-ai-dns-only.patch.
+
+diff --git a/mingw-w64-headers/include/ws2tcpip.h b/mingw-w64-headers/include/ws2tcpip.h
+index 04d8243..39d2a59 100644
+--- a/mingw-w64-headers/include/ws2tcpip.h
++++ b/mingw-w64-headers/include/ws2tcpip.h
+@@ -267,8 +267,41 @@ extern "C" {
+ 
+ #define GAI_STRERROR_BUFFER_SIZE 1024
+ 
+-char *gai_strerrorA (int);
+-WCHAR *gai_strerrorW(int);
++/* Defined inline with the Windows SDK's ws2tcpip.h bodies: Microsoft's ws2_32.lib, an import library only, has no
++   gai_strerrorA/W (mingw-w64's libws2_32.a defines them). */
++__mingw_ovr char *gai_strerrorA(int ecode)
++{
++  static char buff[GAI_STRERROR_BUFFER_SIZE + 1];
++
++  (void)FormatMessageA(FORMAT_MESSAGE_FROM_SYSTEM
++                           |FORMAT_MESSAGE_IGNORE_INSERTS
++                           |FORMAT_MESSAGE_MAX_WIDTH_MASK,
++                            NULL,
++                            ecode,
++                            MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
++                            (LPSTR)buff,
++                            GAI_STRERROR_BUFFER_SIZE,
++                            NULL);
++
++  return buff;
++}
++
++__mingw_ovr WCHAR *gai_strerrorW(int ecode)
++{
++  static WCHAR buff[GAI_STRERROR_BUFFER_SIZE + 1];
++
++  (void)FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM
++                           |FORMAT_MESSAGE_IGNORE_INSERTS
++                           |FORMAT_MESSAGE_MAX_WIDTH_MASK,
++                            NULL,
++                            ecode,
++                            MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
++                            (LPWSTR)buff,
++                            GAI_STRERROR_BUFFER_SIZE,
++                            NULL);
++
++  return buff;
++}
+ 
+ #define NI_MAXHOST 1025
+ #define NI_MAXSERV 32
