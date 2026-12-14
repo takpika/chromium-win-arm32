@@ -51,7 +51,11 @@ declare_args() {
   # Apple platforms provide the intrinsics from a different library, and the
   # implementations in compiler-rt are outdated, so avoid building them in this
   # case.
-  use_llvm_libatomic = !is_apple
+  #
+  # Windows on ARM32 links llvm-mingw's clang_rt.builtins, which already has
+  # compiler-rt's atomic.c as an archive member; the in-tree copy would define
+  # every __atomic_* a second time.
+  use_llvm_libatomic = !is_apple && !(is_win && current_cpu == "arm")
 
   # Unified modules controls whether we unify sysroot, libc++, and builtins
   # into a single module.
