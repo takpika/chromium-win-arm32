@@ -1,0 +1,26 @@
+diff --git a/codec/common/src/crt_util_safe_x.cpp b/codec/common/src/crt_util_safe_x.cpp
+index 9d54ea8e675dcfb58861cb2c86b26cff78d3cd05..15bf5263fe318a6bee0dd1c969f1457832ac6e13 100644
+--- a/codec/common/src/crt_util_safe_x.cpp
++++ b/codec/common/src/crt_util_safe_x.cpp
+@@ -215,6 +215,13 @@ int32_t WelsFclose (WelsFileHandle*   pFp) {
+ }
+ 
+ int32_t WelsGetTimeOfDay (SWelsTime* pTp) {
++#if defined(_WIN32)
++  // Windows without MSVC (MinGW headers): SWelsTime is the CRT's struct _timeb
++  // (crt_util_safe_x.h), filled by _ftime as in the MSVC branch above.
++  // gettimeofday is not a Microsoft C runtime function.
++  _ftime (pTp);
++  return 0;
++#else
+   struct timeval  sTv;
+ 
+   if (gettimeofday (&sTv, NULL)) {
+@@ -225,6 +232,7 @@ int32_t WelsGetTimeOfDay (SWelsTime* pTp) {
+   pTp->millitm = (uint16_t)sTv.tv_usec / 1000;
+ 
+   return 0;
++#endif
+ }
+ 
+ int32_t WelsStrftime (char* pBuffer, int32_t iSize, const char* kpFormat, const SWelsTime* kpTp) {

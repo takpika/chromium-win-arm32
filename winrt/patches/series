@@ -8,6 +8,7 @@ third_party/flac third_party+flac.patch
 third_party/libaom/source/libaom third_party+libaom+source+libaom.patch
 third_party/libvpx/source/libvpx third_party+libvpx+source+libvpx.patch
 third_party/litert/src third_party+litert+src.patch
+third_party/openh264/src third_party+openh264+src.patch
 third_party/pdfium third_party+pdfium.patch
 third_party/perfetto third_party+perfetto.patch
 third_party/pthreadpool/src third_party+pthreadpool+src.patch
