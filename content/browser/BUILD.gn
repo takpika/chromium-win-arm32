@@ -3219,7 +3219,6 @@ source_set("browser") {
     ]
     libs += [
       "comctl32.lib",
-      "dinput8.lib",
       "dwmapi.lib",
       "dxguid.lib",
       "imm32.lib",
@@ -3228,6 +3227,12 @@ source_set("browser") {
       "uiautomationcore.lib",
       "wtsapi32.lib",
     ]
+
+    # The Windows SDK has no dinput8.lib for 32-bit ARM, and nothing linked into
+    # Windows on ARM32's chrome.dll calls DirectInput.
+    if (current_cpu != "arm") {
+      libs += [ "dinput8.lib" ]
+    }
   }
 
   if (is_win || is_mac) {
