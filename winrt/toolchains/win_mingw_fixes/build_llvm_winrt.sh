@@ -37,6 +37,9 @@
 #  - both rebuilt with llvm-coff-weak-alias-local-aliasee.patch: in the bitcode symbol table a COFF weak alias to
 #    a local aliasee (clang's thread_local init function _ZTH* of an inline/template variable) is a weak
 #    definition, so a ThinLTO link resolves it (llvm-project issue 134725).
+#  - both rebuilt with llvm-arm-windows-codeview-register-tuples.patch: CodeView drops a variable location in a
+#    register it has no number for (a NEON register tuple such as d1_d2), as it does for AArch64's SVE registers,
+#    instead of stopping -O2 code generation of NEON code with "unknown codeview register" (also in lld's ThinLTO).
 #  - lld built with libxml2 (LLVM_ENABLE_LIBXML2): lld-link merges an image's manifests (/manifest:embed with
 #    /manifestinput:, build/config/win/manifest.gni) itself instead of running mt.exe, which this Linux host does not
 #    have ("unable to find mt.exe in PATH"). libxml2 is built as tools/clang/scripts/build.py BuildLibXml2 builds it
@@ -737,6 +740,7 @@ patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-wi
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-gnu-associative-unwind.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-coff-weak-alias-local-aliasee.patch"
 patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/clang-gxx-rtti-rtti-data.patch"
+patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/llvm-arm-windows-codeview-register-tuples.patch"
 SR=$SRC/build/linux/debian_bullseye_$SYSROOT_ARCH-sysroot
 HF="--target=$A-linux-gnu --sysroot=$SR"
 mkdir -p "$BUILD"
@@ -880,6 +884,14 @@ printf 'int e(void) { return 0; }\n' > "$T/mf.c"
 "$OUT/bin/llvm-readobj" --coff-resources "$T/mf.exe" | grep -E 'Type: |Name: ' | sort -u
 grep -aq 'supportedOS' "$T/mf.exe"
 grep -aq 'Microsoft.Windows.Common-Controls' "$T/mf.exe"
+# The patch's test case (a reduction of libvpx's intrapred_neon.c): its variable, in d1_d2 at -O2, compiles with
+# CodeView and is recorded without a location.
+"$BUILD/bin/clang" --target=thumbv7-w64-windows-gnu -c -x ir -O2 "$L/llvm/test/DebugInfo/COFF/arm-register-tuple.ll" \
+  -o "$T/cvt.o"
+"$OUT/bin/llvm-readobj" --codeview "$T/cvt.o" > "$T/cvt.txt"
+grep -A6 'LocalSym {' "$T/cvt.txt"
+grep -q 'IsOptimizedOut' "$T/cvt.txt"
+if grep -q DefRange "$T/cvt.txt"; then exit 1; fi
 cp "$BUILD/bin/clang-23" "$OUT/bin/clang-23"
 cp "$BUILD/bin/lld" "$OUT/bin/lld"
 
