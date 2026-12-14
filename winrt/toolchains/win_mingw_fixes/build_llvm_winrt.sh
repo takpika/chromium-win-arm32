@@ -37,6 +37,11 @@
 #  - both rebuilt with llvm-coff-weak-alias-local-aliasee.patch: in the bitcode symbol table a COFF weak alias to
 #    a local aliasee (clang's thread_local init function _ZTH* of an inline/template variable) is a weak
 #    definition, so a ThinLTO link resolves it (llvm-project issue 134725).
+#  - lld built with libxml2 (LLVM_ENABLE_LIBXML2): lld-link merges an image's manifests (/manifest:embed with
+#    /manifestinput:, build/config/win/manifest.gni) itself instead of running mt.exe, which this Linux host does not
+#    have ("unable to find mt.exe in PATH"). libxml2 is built as tools/clang/scripts/build.py BuildLibXml2 builds it
+#    for Chromium's own clang: libxml2-v2.9.12 from the chromium-browser-clang bucket, static, only TREE, OUTPUT and
+#    THREADS enabled (what LLVM's WindowsManifestMerger needs), CLANG_ENABLE_LIBXML2 off.
 #  - clang rebuilt with clang-gxx-rtti-rtti-data.patch: __GXX_RTTI, the GNU-mode "RTTI is usable" macro, is
 #    defined only with RTTI data, as _CPPRTTI is in Microsoft mode, so clang-cl's /GR- (no RTTI data, where typeid
 #    and dynamic_cast do not work) reads as RTTI off for windows-gnu too (googletest, abseil, protobuf, ANGLE).
@@ -709,6 +714,31 @@ patch -d "$L" -p1 --forward < "$SRC/winrt/toolchains/win_mingw_fixes/clang-gxx-r
 SR=$SRC/build/linux/debian_bullseye_$SYSROOT_ARCH-sysroot
 HF="--target=$A-linux-gnu --sysroot=$SR"
 mkdir -p "$BUILD"
+# libxml2 for lld-link's manifest merging, as tools/clang/scripts/build.py BuildLibXml2 builds it.
+XML_SHA=98bfa7a9a5e2a75638422050740448ee9f02bf4dc2075c9822d7747d5ff9e617
+XML_TAR=$CACHE/libxml2-v2.9.12.tar.gz
+echo "$XML_SHA  $XML_TAR" | sha256sum -c - >/dev/null 2>&1 || curl -sfL -o "$XML_TAR" \
+  https://commondatastorage.googleapis.com/chromium-browser-clang/tools/libxml2-v2.9.12.tar.gz
+echo "$XML_SHA  $XML_TAR" | sha256sum -c -
+# Under the kept build directory, at a fixed path: LLVM's CMake cache records libxml2's paths, and a path that changed
+# on every run (under $T) made every run rebuild all of clang and lld.
+XML=$BUILD/libxml2
+rm -rf "$XML"; mkdir -p "$XML"
+tar --no-same-owner -xzf "$XML_TAR" -C "$XML"
+"$CMAKE" -G Ninja -S "$XML/libxml2-v2.9.12" -B "$XML/build" -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_INSTALL_PREFIX="$XML/install" -DCMAKE_INSTALL_LIBDIR=lib -DBUILD_SHARED_LIBS=OFF \
+  -DCMAKE_C_COMPILER="$OUT/bin/clang" -DCMAKE_C_FLAGS="$HF" -DCMAKE_SYSROOT="$SR" \
+  -DCMAKE_EXE_LINKER_FLAGS="$HF -fuse-ld=lld" \
+  -DLIBXML2_WITH_C14N=OFF -DLIBXML2_WITH_CATALOG=OFF -DLIBXML2_WITH_DEBUG=OFF -DLIBXML2_WITH_DOCB=OFF \
+  -DLIBXML2_WITH_FTP=OFF -DLIBXML2_WITH_HTML=OFF -DLIBXML2_WITH_HTTP=OFF -DLIBXML2_WITH_ICONV=OFF \
+  -DLIBXML2_WITH_ICU=OFF -DLIBXML2_WITH_ISO8859X=OFF -DLIBXML2_WITH_LEGACY=OFF -DLIBXML2_WITH_LZMA=OFF \
+  -DLIBXML2_WITH_MEM_DEBUG=OFF -DLIBXML2_WITH_MODULES=OFF -DLIBXML2_WITH_OUTPUT=ON -DLIBXML2_WITH_PATTERN=OFF \
+  -DLIBXML2_WITH_PROGRAMS=OFF -DLIBXML2_WITH_PUSH=OFF -DLIBXML2_WITH_PYTHON=OFF -DLIBXML2_WITH_READER=OFF \
+  -DLIBXML2_WITH_REGEXPS=OFF -DLIBXML2_WITH_RUN_DEBUG=OFF -DLIBXML2_WITH_SAX1=OFF -DLIBXML2_WITH_SCHEMAS=OFF \
+  -DLIBXML2_WITH_SCHEMATRON=OFF -DLIBXML2_WITH_TESTS=OFF -DLIBXML2_WITH_THREADS=ON \
+  -DLIBXML2_WITH_THREAD_ALLOC=OFF -DLIBXML2_WITH_TREE=ON -DLIBXML2_WITH_VALID=OFF -DLIBXML2_WITH_WRITER=OFF \
+  -DLIBXML2_WITH_XINCLUDE=OFF -DLIBXML2_WITH_XPATH=OFF -DLIBXML2_WITH_XPTR=OFF -DLIBXML2_WITH_ZLIB=OFF >/dev/null
+ninja -C "$XML/build" install > "$T/libxml2.log" 2>&1 || { tail -40 "$T/libxml2.log" >&2; exit 1; }
 "$CMAKE" -G Ninja -S "$L/llvm" -B "$BUILD" -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_ASSERTIONS=OFF \
   -DLLVM_ENABLE_PROJECTS="clang;lld" -DLLVM_TARGETS_TO_BUILD="ARM;AArch64;X86;NVPTX" \
   -DLLVM_FORCE_VC_REVISION=$PIN -DLLVM_FORCE_VC_REPOSITORY=https://github.com/llvm/llvm-project.git \
@@ -717,7 +747,9 @@ mkdir -p "$BUILD"
   -DCMAKE_EXE_LINKER_FLAGS="$HF -fuse-ld=lld" \
   -DCMAKE_SHARED_LINKER_FLAGS="$HF -fuse-ld=lld" -DCMAKE_MODULE_LINKER_FLAGS="$HF -fuse-ld=lld" \
   -DLLVM_HOST_TRIPLE=$A-unknown-linux-gnu -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF \
-  -DLLVM_ENABLE_LIBXML2=OFF -DLLVM_ENABLE_TERMINFO=OFF -DLLVM_ENABLE_LIBEDIT=OFF -DLLVM_ENABLE_BINDINGS=OFF \
+  -DLLVM_ENABLE_LIBXML2=FORCE_ON -DCLANG_ENABLE_LIBXML2=OFF \
+  -DLIBXML2_INCLUDE_DIR="$XML/install/include/libxml2" -DLIBXML2_LIBRARY="$XML/install/lib/libxml2.a" \
+  -DLIBXML2_LIBRARIES="$XML/install/lib/libxml2.a" -DLLVM_ENABLE_TERMINFO=OFF -DLLVM_ENABLE_LIBEDIT=OFF -DLLVM_ENABLE_BINDINGS=OFF \
   -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF \
   -DLLVM_EXTERNAL_PROJECTS=chrometools -DLLVM_EXTERNAL_CHROMETOOLS_SOURCE_DIR="$SRC/tools/clang" \
   -DCHROMIUM_TOOLS="plugins;blink_gc_plugin;raw_ptr_plugin" >/dev/null
@@ -812,6 +844,16 @@ done
 "$BUILD/bin/clang-cl" --target=armv7-w64-windows-gnu --no-default-config /c /O2 "$T/tl0.cc" /Fo"$T/tl0.o"
 "$T/lld-link" /entry:e /subsystem:console /nodefaultlib /lld-allow-duplicate-weak /out:"$T/tl.exe" \
   "$T/tl1.o" "$T/tl2.o" "$T/tl0.o"
+# lld-link merges manifests itself: an image with /manifest:embed and two /manifestinput: files (Chromium's own) links
+# without mt.exe, and its one manifest resource holds the elements of both.
+printf 'int e(void) { return 0; }\n' > "$T/mf.c"
+"$BUILD/bin/clang" --target=armv7-w64-windows-gnu -c "$T/mf.c" -o "$T/mf.o"
+"$T/lld-link" /entry:e /subsystem:console /nodefaultlib /manifest:embed /manifestuac:no \
+  /manifestinput:"$SRC/build/win/compatibility.manifest" /manifestinput:"$SRC/build/win/common_controls.manifest" \
+  /out:"$T/mf.exe" "$T/mf.o"
+"$OUT/bin/llvm-readobj" --coff-resources "$T/mf.exe" | grep -E 'Type: |Name: ' | sort -u
+grep -aq 'supportedOS' "$T/mf.exe"
+grep -aq 'Microsoft.Windows.Common-Controls' "$T/mf.exe"
 cp "$BUILD/bin/clang-23" "$OUT/bin/clang-23"
 cp "$BUILD/bin/lld" "$OUT/bin/lld"
 
