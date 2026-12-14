@@ -67,6 +67,8 @@
 #    IID for __uuidof (__CRT_UUID_DECL), as the SDK's declares it.
 #  - mingw-w64-stat-msvcrt.patch on the installed mingw-w64 headers: POSIX stat/fstat/wstat redirect to the
 #    Microsoft CRT's _stat64i32 etc. (the static CRT the images link), not to mingw-w64 runtime wrappers.
+#  - mingw-w64-stdio-off64-crt.patch on the installed mingw-w64 headers: fopen64/fseeko64/ftello64 name the
+#    Microsoft CRT's fopen/_fseeki64/_ftelli64, the aliases mingw-w64's own UCRT import library defines.
 #  - mingw-w64-dxprogrammablecapture.patch on the installed mingw-w64 headers: dxprogrammablecapture.h,
 #    added by mingw-w64 120bc649 after the pinned headers (dawn's d3d_platform.h includes it).
 #  - mingw-w64-winerror-hresult.patch on the installed mingw-w64 headers: winerror.h declares HRESULT on its own,
@@ -286,6 +288,18 @@ done
 "$OUT/bin/llvm-nm" -u "$T/st.o" | awk '{print $2}' > "$T/st.u"
 for f in _stat64i32 _fstat64i32 _wstat64i32; do grep -qx "$f" "$T/st.u"; done
 if grep -qxE 'stat64i32|fstat64i32|wstat64i32' "$T/st.u"; then exit 1; fi
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-stdio-off64-crt.patch"
+# fopen64, fseeko64 and ftello64 reference the static CRT's fopen, _fseeki64 and _ftelli64 (minizip's ioapi.c), from C
+# and C++, compiled with the -D_CRTIMP= of build/config/win/BUILD.gn (the static CRT: no __imp_ references).
+printf '#include <stdio.h>\nlong long f(const char *n) { FILE *p = fopen64(n, "rb"); fseeko64(p, 0, SEEK_END); return ftello64(p); }\n' > "$T/o64.c"
+for l in c c++; do
+  "$OUT/bin/clang" --target=armv7-w64-windows-gnu -D_CRTIMP= -x $l -c "$T/o64.c" -o "$T/o64.o"
+  "$OUT/bin/llvm-nm" -u "$T/o64.o" | awk '{print $2}' > "$T/o64.u"
+  cat "$T/o64.u"
+  for f in fopen _fseeki64 _ftelli64; do grep -qx "$f" "$T/o64.u"; done
+  if grep -qxE 'fopen64|fseeko64|ftello64' "$T/o64.u"; then exit 1; fi
+done
 patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
   < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-dxprogrammablecapture.patch"
 # dxprogrammablecapture.h declares IDXGraphicsAnalysis for win-arm32.

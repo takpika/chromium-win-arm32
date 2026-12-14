@@ -1,0 +1,44 @@
+mingw-w64 headers: stdio.h's fopen64, fseeko64 and ftello64 call the Microsoft C runtime's fopen, _fseeki64, _ftelli64.
+
+mingw-w64's stdio.h declares fopen64, fseeko64 and ftello64 as functions of the C runtime (_CRTIMP for the two seek
+functions); a MinGW link gets them from mingw-w64's own UCRT import library, which defines them as aliases
+(mingw-w64-crt def-include/crt-aliases.def.in: fopen64 == fopen, fseeko64 == _fseeki64, ftello64 == _ftelli64). This
+port links Microsoft's static UCRT instead, which defines only the real names (llvm-nm of the toolchain package's
+10.0.22621 ucrt/arm/libucrt.lib: T fopen, T _fseeki64, T _ftelli64; no fopen64, fseeko64, ftello64). minizip's
+ioapi.c calls the three (third_party/zlib/contrib/minizip, where only an MSVC build maps them itself), and every image
+linking minizip stops on "undefined symbol: fopen64 / ftello64 / fseeko64" (elevation_service.exe).
+The three declarations now name the runtime's functions with mingw-w64's __MINGW_ASM_CALL, as
+mingw-w64-stat-msvcrt.patch does for stat/fstat/wstat: the same aliases, made at compile time. The types match
+(_off64_t and __int64 are both long long). fseeko/ftello (mingw-w64's own functions) are not changed: no user.
+
+Applied by build_llvm_winrt.sh to the installed headers (-p3 from $OUT/generic-w64-mingw32/include).
+
+diff --git a/mingw-w64-headers/crt/stdio.h b/mingw-w64-headers/crt/stdio.h
+index 5cd996a..f506226 100644
+--- a/mingw-w64-headers/crt/stdio.h
++++ b/mingw-w64-headers/crt/stdio.h
+@@ -519,7 +519,7 @@ int vsnprintf (char *__stream, size_t __n, const char *__format, __builtin_va_li
+ #endif
+   _CRTIMP int __cdecl _flushall(void);
+   FILE *__cdecl fopen(const char * __restrict__ _Filename,const char * __restrict__ _Mode) __MINGW_ATTRIB_DEPRECATED_SEC_WARN;
+-  FILE *__cdecl fopen64(const char * __restrict__ filename,const char * __restrict__  mode);
++  FILE *__cdecl fopen64(const char * __restrict__ filename,const char * __restrict__  mode) __MINGW_ASM_CALL(fopen);
+   int __cdecl fputc(int _Ch,FILE *_File);
+   _CRTIMP int __cdecl _fputchar(int _Ch);
+   int __cdecl fputs(const char * __restrict__ _Str,FILE * __restrict__ _File);
+@@ -538,13 +538,13 @@ int vsnprintf (char *__stream, size_t __n, const char *__format, __builtin_va_li
+ #else
+   int __cdecl fseeko(FILE *_File, _off_t _Offset, int _Origin);
+ #endif
+-  _CRTIMP int __cdecl fseeko64(FILE *_File, _off64_t _Offset, int _Origin);
++  _CRTIMP int __cdecl fseeko64(FILE *_File, _off64_t _Offset, int _Origin) __MINGW_ASM_CALL(_fseeki64);
+ #if (defined(_FILE_OFFSET_BITS) && (_FILE_OFFSET_BITS == 64))
+   _off64_t __cdecl ftello(FILE *_File) __MINGW_ASM_CALL(ftello64);
+ #else
+   _off_t __cdecl ftello(FILE *_File);
+ #endif
+-  _CRTIMP _off64_t __cdecl ftello64(FILE *_File);
++  _CRTIMP _off64_t __cdecl ftello64(FILE *_File) __MINGW_ASM_CALL(_ftelli64);
+ 
+   size_t __cdecl fwrite(const void * __restrict__ _Str,size_t _Size,size_t _Count,FILE * __restrict__ _File);
+   int __cdecl getc(FILE *_File);
