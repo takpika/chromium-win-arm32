@@ -235,8 +235,12 @@ bool TryRecommitSystemPagesInternal(
 void DiscardSystemPagesInternal(uintptr_t address, size_t length) {
   void* ptr = reinterpret_cast<void*>(address);
   // Use DiscardVirtualMemory when available because it releases faster than
-  // MEM_RESET.
-  DWORD ret = DiscardVirtualMemory(ptr, length);
+  // MEM_RESET. Windows RT 8.1's kernel32.dll does not export it.
+  static const auto discard_virtual_memory =
+      reinterpret_cast<decltype(&::DiscardVirtualMemory)>(::GetProcAddress(
+          ::GetModuleHandleW(L"kernel32.dll"), "DiscardVirtualMemory"));
+  DWORD ret = discard_virtual_memory ? discard_virtual_memory(ptr, length)
+                                     : ERROR_PROC_NOT_FOUND;
   // DiscardVirtualMemory is buggy in Win10 SP0, so fall back to MEM_RESET on
   // failure.
   if (ret) {
