@@ -438,7 +438,12 @@ bool DiscardableSharedMemory::Purge(Time current_time) {
   uint8_t* address = mapped.data();
   size_t length = AlignToPageSize(mapped.size());
 
-  DWORD ret = DiscardVirtualMemory(address, length);
+  // Windows RT 8.1's kernel32.dll does not export DiscardVirtualMemory.
+  static const auto discard_virtual_memory =
+      reinterpret_cast<decltype(&::DiscardVirtualMemory)>(::GetProcAddress(
+          ::GetModuleHandleW(L"kernel32.dll"), "DiscardVirtualMemory"));
+  DWORD ret = discard_virtual_memory ? discard_virtual_memory(address, length)
+                                     : ERROR_PROC_NOT_FOUND;
   // DiscardVirtualMemory is buggy in Win10 SP0, so fall back to MEM_RESET on
   // failure.
   if (ret != ERROR_SUCCESS) {
