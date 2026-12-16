@@ -756,10 +756,20 @@ TimeTicks::Clock TimeTicks::GetClock() {
 
 namespace subtle {
 LiveTicks LiveTicksNowIgnoringOverride() {
-  ULONGLONG unbiased_interrupt_time;
-  QueryUnbiasedInterruptTimePrecise(&unbiased_interrupt_time);
-  // QueryUnbiasedInterruptTimePrecise gets the interrupt time in system time
-  // units of 100 nanoseconds.
+  ULONGLONG unbiased_interrupt_time = 0;
+  // Windows RT 8.1 does not have QueryUnbiasedInterruptTimePrecise;
+  // QueryUnbiasedInterruptTime reads the same clock at the system tick's
+  // resolution.
+  static const auto query_precise =
+      reinterpret_cast<decltype(&::QueryUnbiasedInterruptTimePrecise)>(
+          ::GetProcAddress(::GetModuleHandleW(L"kernelbase.dll"),
+                           "QueryUnbiasedInterruptTimePrecise"));
+  if (query_precise) {
+    query_precise(&unbiased_interrupt_time);
+  } else {
+    ::QueryUnbiasedInterruptTime(&unbiased_interrupt_time);
+  }
+  // Both get the interrupt time in system time units of 100 nanoseconds.
   return LiveTicks() + Nanoseconds(unbiased_interrupt_time * 100);
 }
 }  // namespace subtle
