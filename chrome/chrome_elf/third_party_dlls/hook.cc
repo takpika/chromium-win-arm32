@@ -353,7 +353,9 @@ NewNtMapViewOfSection(NtMapViewOfSectionFunction orig_MapViewOfSection,
   return ret;
 }
 
-#if defined(_WIN64)
+// 32-bit ARM takes the 64-bit path: its internal thunk is a bare jump to the
+// interceptor (sandbox/win/src/resolver_64.cc).
+#if defined(_WIN64) || defined(__arm__)
 // x64 has an extra layer of indirection.  This just wraps the above
 // interceptor function that x86 hits directly.
 NTSTATUS WINAPI NewNtMapViewOfSection64(HANDLE section,
@@ -366,9 +368,14 @@ NTSTATUS WINAPI NewNtMapViewOfSection64(HANDLE section,
                                         SECTION_INHERIT inherit,
                                         ULONG allocation_type,
                                         ULONG protect) {
+  uintptr_t original = reinterpret_cast<uintptr_t>(g_thunk_storage);
+#if defined(__arm__)
+  // The saved service stub is Thumb code: the pointer called has bit 0 set.
+  original |= 1;
+#endif
   return NewNtMapViewOfSection(
-      reinterpret_cast<NtMapViewOfSectionFunction>(g_thunk_storage), section,
-      process, base, zero_bits, commit_size, offset, view_size, inherit,
+      reinterpret_cast<NtMapViewOfSectionFunction>(original), section, process,
+      base, zero_bits, commit_size, offset, view_size, inherit,
       allocation_type, protect);
 }
 #endif
@@ -396,7 +403,7 @@ ThirdPartyStatus ApplyHook() {
 
   // Replace the default NtMapViewOfSection system service with our patched
   // version.
-#if defined(_WIN64)
+#if defined(_WIN64) || defined(__arm__)
   void* entry_point = reinterpret_cast<void*>(&NewNtMapViewOfSection64);
 #else
   void* entry_point = reinterpret_cast<void*>(&NewNtMapViewOfSection);

@@ -172,11 +172,16 @@ bool InterceptionAgent::PatchDll(const DllPatchInfo* dll_info,
       return false;
     }
 
+    void* original = UNSAFE_TODO(&thunks->thunks[i]);
+#if defined(__arm__)
+    // The interceptor calls the return path thunk, Thumb code: the pointer it
+    // calls has bit 0 set.
+    original =
+        reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(original) | 1);
+#endif
     DCHECK_NT(!UNSAFE_TODO(g_originals.functions[function->id]) ||
-              UNSAFE_TODO(g_originals.functions[function->id]) ==
-                  UNSAFE_TODO(&thunks->thunks[i]));
-    UNSAFE_TODO(g_originals.functions[function->id]) =
-        UNSAFE_TODO(&thunks->thunks[i]);
+              UNSAFE_TODO(g_originals.functions[function->id]) == original);
+    UNSAFE_TODO(g_originals.functions[function->id]) = original;
 
     thunks->num_thunks++;
     thunks->used_bytes += sizeof(ThunkData);

@@ -138,6 +138,14 @@ bool IsAnyService(const void* source) {
   return IsService(source) || IsServiceW8(source) || IsServiceWithInt2E(source);
 }
 
+void* CodeAddress(void* function) {
+  return function;
+}
+
+bool CanPatchAt(const void* code) {
+  return true;
+}
+
 #elif defined(_M_ARM64)
 #pragma pack(push, 4)
 
@@ -166,6 +174,116 @@ bool IsService(const void* source) {
 
 bool IsAnyService(const void* source) {
   return IsService(source);
+}
+
+void* CodeAddress(void* function) {
+  return function;
+}
+
+bool CanPatchAt(const void* code) {
+  return true;
+}
+
+#elif defined(__arm__)
+// 32-bit ARM (Thumb-2) takes this file's model too (see resolver_64.cc).
+#pragma pack(push, 1)
+
+const USHORT kSvc1 = 0xDF01;      // svc #1
+const USHORT kBxLr = 0x4770;      // bx lr
+const USHORT kPushR0R3 = 0xB40F;  // push {r0-r3}
+const USHORT kUdfF8 = 0xDEF8;     // udf #0xf8
+const USHORT kAddSp16 = 0xB004;   // add sp, #0x10
+
+// True if `op` (a 32-bit Thumb-2 instruction, first halfword in the low half)
+// loads r12 with an immediate: mov.w r12, #imm (T2) or movw r12, #imm16 (T3).
+bool IsMovR12Imm(ULONG op) {
+  const USHORT hw1 = static_cast<USHORT>(op & 0xFFFF);
+  const USHORT hw2 = static_cast<USHORT>(op >> 16);
+  return ((hw2 >> 8) & 0xF) == 0xC &&
+         ((hw1 & 0xFBEF) == 0xF04F || (hw1 & 0xFBF0) == 0xF240);
+}
+
+// Service code of a 32-bit ARM Windows ntdll.dll (Windows RT).
+struct ServiceEntry {
+  // This struct contains the following code:
+  // 00 f04f 0cXX  mov.w r12, #service_id
+  // 04 df01       svc   #1
+  // 06 4770       bx    lr
+
+  ULONG mov_r12;  // = F04F 0CXX
+  USHORT svc;     // = DF01
+  USHORT bx_lr;   // = 4770
+};
+
+// Service code of the 32-bit ARM ntdll.dll of Windows on ARM64 (SysArm32).
+struct ServiceEntryWow {
+  // This struct contains the following code:
+  // 00 b40f       push  {r0-r3}
+  // 02 f04f 0cXX  mov.w r12, #service_id
+  // 06 def8       udf   #0xf8
+  // 08 b004       add   sp, #0x10
+  // 0a 4770       bx    lr
+
+  USHORT push_r0_r3;  // = B40F
+  ULONG mov_r12;      // = F04F 0CXX
+  USHORT udf;         // = DEF8
+  USHORT add_sp;      // = B004
+  USHORT bx_lr;       // = 4770
+};
+
+struct ServiceFullThunk {
+  union {
+    ServiceEntry original;
+    ServiceEntryWow original_wow;
+  };
+};
+
+#pragma pack(pop)
+
+// Each field at its offset in the stub, so that a wrong packing cannot make the
+// checks below compare the wrong halfwords.
+static_assert(sizeof(ServiceEntry) == 8);
+static_assert(offsetof(ServiceEntry, mov_r12) == 0);
+static_assert(offsetof(ServiceEntry, svc) == 4);
+static_assert(offsetof(ServiceEntry, bx_lr) == 6);
+static_assert(sizeof(ServiceEntryWow) == 12);
+static_assert(offsetof(ServiceEntryWow, push_r0_r3) == 0);
+static_assert(offsetof(ServiceEntryWow, mov_r12) == 2);
+static_assert(offsetof(ServiceEntryWow, udf) == 6);
+static_assert(offsetof(ServiceEntryWow, add_sp) == 8);
+static_assert(offsetof(ServiceEntryWow, bx_lr) == 10);
+
+bool IsService(const void* source) {
+  const ServiceEntry* service = reinterpret_cast<const ServiceEntry*>(source);
+
+  return (IsMovR12Imm(service->mov_r12) && kSvc1 == service->svc &&
+          kBxLr == service->bx_lr);
+}
+
+bool IsServiceWow(const void* source) {
+  const ServiceEntryWow* service =
+      reinterpret_cast<const ServiceEntryWow*>(source);
+
+  return (kPushR0R3 == service->push_r0_r3 && IsMovR12Imm(service->mov_r12) &&
+          kUdfF8 == service->udf && kAddSp16 == service->add_sp &&
+          kBxLr == service->bx_lr);
+}
+
+bool IsAnyService(const void* source) {
+  return IsService(source) || IsServiceWow(source);
+}
+
+// The address of a Thumb function (what GetProcAddress returns for an export
+// of ntdll.dll) has bit 0 set; its code starts at the even address.
+void* CodeAddress(void* function) {
+  return reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(function) &
+                                 ~static_cast<uintptr_t>(1));
+}
+
+// The internal thunk written over the stub loads its target pc-relative from a
+// word-aligned literal (resolver_64.cc), so the stub must be word aligned.
+bool CanPatchAt(const void* code) {
+  return (reinterpret_cast<uintptr_t>(code) & 3) == 0;
 }
 
 #else
@@ -232,9 +350,13 @@ NTSTATUS ServiceResolverThunk::CopyThunk(const void* target_module,
 }
 
 bool ServiceResolverThunk::IsFunctionAService(void* local_thunk) const {
+  void* code = CodeAddress(target_);
+  if (!CanPatchAt(code))
+    return false;
+
   ServiceFullThunk function_code;
   SIZE_T read;
-  if (!::ReadProcessMemory(process_, target_, &function_code,
+  if (!::ReadProcessMemory(process_, code, &function_code,
                            sizeof(function_code), &read))
     return false;
 
@@ -270,12 +392,12 @@ NTSTATUS ServiceResolverThunk::PerformPatch(void* local_thunk,
   // And now change the function to intercept, on the child.
   if (ntdll_base_) {
     // Running a unit test.
-    if (!::WriteProcessMemory(process_, target_, &local_service,
+    if (!::WriteProcessMemory(process_, CodeAddress(target_), &local_service,
                               sizeof(local_service), &actual))
       return STATUS_UNSUCCESSFUL;
   } else {
-    if (!WriteProtectedChildMemory(process_, target_, &local_service,
-                                   sizeof(local_service)))
+    if (!WriteProtectedChildMemory(process_, CodeAddress(target_),
+                                   &local_service, sizeof(local_service)))
       return STATUS_UNSUCCESSFUL;
   }
 

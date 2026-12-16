@@ -208,7 +208,10 @@ class InterceptionManager {
 // Note that num_params is the number of bytes to pop out of the stack for
 // the exported interceptor, following the calling convention of a service call
 // (WINAPI = with the "C" underscore).
-#if defined(_WIN64)
+// 32-bit ARM uses the Target*64 interceptors too: its internal thunk is a bare
+// jump to the interceptor (resolver_64.cc), and the interceptor calls the
+// original function through g_originals.
+#if defined(_WIN64) || defined(__arm__)
 #define MAKE_SERVICE_NAME(service) &Target##service##64
 #else
 #define MAKE_SERVICE_NAME(service) &Target##service

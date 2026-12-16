@@ -5,7 +5,8 @@
 #ifndef SANDBOX_WIN_SRC_INTERCEPTORS_H_
 #define SANDBOX_WIN_SRC_INTERCEPTORS_H_
 
-#if defined(_WIN64)
+// 32-bit ARM uses the interceptors of the 64-bit targets (see interception.h).
+#if defined(_WIN64) || defined(__arm__)
 #include "sandbox/win/src/interceptors_64.h"
 #endif
 

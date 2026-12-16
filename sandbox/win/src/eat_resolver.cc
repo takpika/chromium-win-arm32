@@ -28,7 +28,9 @@ NTSTATUS EatResolverThunk::Setup(const void* target_module,
   if (!eat_entry_)
     return STATUS_INVALID_PARAMETER;
 
-#if defined(_WIN64)
+// 32-bit ARM calls the original through g_originals like the 64-bit targets,
+// so it has their return path too.
+#if defined(_WIN64) || defined(__arm__)
   // We have two thunks, in order: the return path and the forward path.
   if (!SetInternalThunk(thunk_storage, storage_bytes, nullptr, target_))
     return STATUS_BUFFER_TOO_SMALL;
@@ -50,6 +52,11 @@ NTSTATUS EatResolverThunk::Setup(const void* target_module,
   // Perform the patch.
   *eat_entry_ = static_cast<DWORD>(reinterpret_cast<uintptr_t>(thunk_storage)) -
                 static_cast<DWORD>(reinterpret_cast<uintptr_t>(target_module));
+#if defined(__arm__)
+  // The export of a Thumb function has bit 0 of its address set, which is what
+  // a caller that gets the address from the export table branches to.
+  *eat_entry_ |= 1;
+#endif
 
   if (storage_used)
     *storage_used = GetThunkSize();
@@ -79,7 +86,7 @@ NTSTATUS EatResolverThunk::ResolveTarget(const void* module,
 }
 
 size_t EatResolverThunk::GetThunkSize() const {
-#if defined(_WIN64)
+#if defined(_WIN64) || defined(__arm__)
   return GetInternalThunkSize() * 2;
 #else
   return GetInternalThunkSize();

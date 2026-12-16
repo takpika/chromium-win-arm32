@@ -416,8 +416,14 @@ InterceptionManager::PatchClientFunctions(DllInterceptionData* thunks,
     }
 
     DCHECK(!UNSAFE_TODO(patch.originals.functions[interception.id]));
-    UNSAFE_TODO(patch.originals.functions[interception.id]) =
-        &UNSAFE_TODO(thunks->thunks[patch.dll_data.num_thunks]);
+    void* original = &UNSAFE_TODO(thunks->thunks[patch.dll_data.num_thunks]);
+#if defined(__arm__)
+    // The interceptor calls the saved service stub, Thumb code: the pointer it
+    // calls has bit 0 set.
+    original =
+        reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(original) | 1);
+#endif
+    UNSAFE_TODO(patch.originals.functions[interception.id]) = original;
 
     patch.dll_data.num_thunks++;
     patch.dll_data.used_bytes += sizeof(ThunkData);

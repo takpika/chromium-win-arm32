@@ -61,6 +61,33 @@ struct InternalThunk {
   ULONG_PTR interceptor_function;
 };
 #pragma pack(pop)
+#elif defined(__arm__)
+
+// 32-bit ARM (Thumb-2) takes this file's model too: the x86 thunk of
+// resolver_32.cc, which inserts original_function as the interceptor's first
+// argument on the stack, has no AAPCS equivalent (the first four arguments are
+// in r0-r3).
+#pragma pack(push, 4)
+struct InternalThunk {
+  // This struct contains the following code:
+  // 00 f8df f000  ldr.w pc, [pc]   ; loads the word at offset 4 into pc
+  // 04 interceptor_function
+  //
+  // pc reads as the instruction's address + 4, so the thunk must be 4-byte
+  // aligned. A load into pc interworks on bit 0, and a pointer to a Thumb
+  // function has bit 0 set, so the interceptor is entered in Thumb state.
+
+  InternalThunk() {
+    ldr_pc_pc = kLdrPcPc;
+    interceptor_function = 0;
+  }
+  // The halfwords f8df f000 as one little-endian word.
+  static constexpr ULONG kLdrPcPc = 0xF000F8DF;
+  ULONG ldr_pc_pc;
+  ULONG_PTR interceptor_function;
+};
+#pragma pack(pop)
+
 #else
 #error "Unsupported Windows 64-bit Arch"
 #endif

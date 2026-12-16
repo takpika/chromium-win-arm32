@@ -13,7 +13,9 @@ source_set("service_resolver") {
     "src/service_resolver.h",
   ]
 
-  if (current_cpu == "x64" || current_cpu == "arm64") {
+  # 32-bit ARM uses the 64-bit targets' model: a bare jump to the interceptor
+  # (see resolver_64.cc and interception.h).
+  if (current_cpu == "x64" || current_cpu == "arm64" || current_cpu == "arm") {
     sources += [
       "src/resolver_64.cc",
       "src/service_resolver_64.cc",
@@ -145,7 +147,7 @@ static_library("sandbox") {
     "src/window.h",
   ]
 
-  if (current_cpu == "x64" || current_cpu == "arm64") {
+  if (current_cpu == "x64" || current_cpu == "arm64" || current_cpu == "arm") {
     sources += [
       "src/interceptors_64.cc",
       "src/interceptors_64.h",
