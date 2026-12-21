@@ -235,7 +235,17 @@ DXGISharedHandleManager::GetOrCreateSharedHandleState(
     DCHECK(state);
     // If there's already a shared handle associated with the token, it should
     // refer to the same D3D11 texture (or kernel object).
-    if (!CompareObjectHandles(shared_handle.Get(), state->GetSharedHandle())) {
+    // CompareObjectHandles isn't available before Windows 10 (Windows RT 8.1).
+    // As in Chromium 109, the last release for Windows 8.1, the handles are
+    // then taken as the same: this process has no other way to check, and this
+    // is only a sanity test.
+    static const auto compare_object_handles =
+        reinterpret_cast<decltype(&::CompareObjectHandles)>(
+            ::GetProcAddress(::GetModuleHandleW(L"kernelbase.dll"),
+                             "CompareObjectHandles"));
+    if (compare_object_handles &&
+        !compare_object_handles(shared_handle.Get(),
+                                state->GetSharedHandle())) {
       LOG(ERROR) << "Existing shared handle for token doesn't match";
       return nullptr;
     }
