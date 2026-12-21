@@ -283,15 +283,31 @@ CloudApProviderWin::SupportLevel GetAadJoinSupportLevel() {
   DCHECK_NE(base::PlatformThread::GetCurrentThreadType(),
             base::ThreadType::kBackground);
 
+  // Windows RT 8.1's netapi32.dll does not export the Azure AD join functions.
+  base::ScopedNativeLibrary netapi32(
+      base::LoadSystemLibrary(FILE_PATH_LITERAL("netapi32.dll")));
+  const auto net_get_aad_join_information_function =
+      reinterpret_cast<decltype(&::NetGetAadJoinInformation)>(
+          netapi32.GetFunctionPointer("NetGetAadJoinInformation"));
+  const auto net_free_aad_join_information_function =
+      reinterpret_cast<decltype(&::NetFreeAadJoinInformation)>(
+          netapi32.GetFunctionPointer("NetFreeAadJoinInformation"));
+  if (!net_get_aad_join_information_function ||
+      !net_free_aad_join_information_function) {
+    return CloudApProviderWin::SupportLevel::kUnsupported;
+  }
+
   // If Azure AD join info retrieval fails, this feature is not supported.
   PDSREG_JOIN_INFO join_info = nullptr;
-  if (FAILED(::NetGetAadJoinInformation(/*pcszTenantId=*/nullptr, &join_info)))
+  if (FAILED(net_get_aad_join_information_function(/*pcszTenantId=*/nullptr,
+                                                   &join_info))) {
     return CloudApProviderWin::SupportLevel::kUnsupported;
+  }
 
   // Azure AD join info was retrieved successfully, so the feature is supported.
   // This will free the retrieved Azure AD join info after going out of scope.
   std::unique_ptr<DSREG_JOIN_INFO, decltype(&NetFreeAadJoinInformation)>
-      scoped_join_info(join_info, ::NetFreeAadJoinInformation);
+      scoped_join_info(join_info, net_free_aad_join_information_function);
 
   return (!join_info || join_info->joinType == DSREG_UNKNOWN_JOIN)
              ? CloudApProviderWin::SupportLevel::kDisabled
