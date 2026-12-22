@@ -39,3 +39,29 @@ index d9ab51d41fc346a0dce3ad01356786858376be13..2fe08182637d227237e967089eee0d6a
  #else
  #define FLAC__off_t off_t
  #endif
+diff --git a/src/libFLAC/metadata_iterators.c b/src/libFLAC/metadata_iterators.c
+index 168a3fbc24a2697f02b10722d0fe09f673714a81..e46978c35cbcc3023283ff84af11a28bbcae76d7 100644
+--- a/src/libFLAC/metadata_iterators.c
++++ b/src/libFLAC/metadata_iterators.c
+@@ -3358,7 +3358,7 @@ local_snprintf(char *str, size_t size, const char *fmt, ...)
+ 	rc = vsnprintf_s (str, size, _TRUNCATE, fmt, va);
+ 	if (rc < 0)
+ 		rc = size - 1;
+-#elif defined __MINGW32__
++#elif defined __MINGW32__ && !defined _UCRT
+ 	rc = __mingw_vsnprintf (str, size, fmt, va);
+ #else
+ 	rc = vsnprintf (str, size, fmt, va);
+diff --git a/src/share/win_utf8_io/win_utf8_io.c b/src/share/win_utf8_io/win_utf8_io.c
+index 65b569972f4c81735c98cdd6f57e9ff9232c7314..eb7581a68ffb97ec757a879f543a3ceac6e00bc5 100644
+--- a/src/share/win_utf8_io/win_utf8_io.c
++++ b/src/share/win_utf8_io/win_utf8_io.c
+@@ -54,7 +54,7 @@ static int local_vsnprintf(char *str, size_t size, const char *fmt, va_list va)
+ 	rc = vsnprintf_s(str, size, _TRUNCATE, fmt, va);
+ 	if (rc < 0)
+ 		rc = size - 1;
+-#elif defined __MINGW32__
++#elif defined __MINGW32__ && !defined _UCRT
+ 	rc = __mingw_vsnprintf(str, size, fmt, va);
+ #else
+ 	rc = vsnprintf(str, size, fmt, va);
