@@ -141,7 +141,7 @@ std::optional<UiaClientInfoSource> UiaClientInfoSource::Create(
     // Doing it at background priority can cause a priority inversion with the
     // main thread, perceived as a hang by the user.
     SCOPED_MAY_LOAD_LIBRARY_AT_BACKGROUND_PRIORITY();
-    hr = ::CoCreateInstance(CLSID_CUIAutomationClientInfoSource, nullptr,
+    hr = ::CoCreateInstance(__uuidof(CUIAutomationClientInfoSource), nullptr,
                             CLSCTX_INPROC_SERVER,
                             IID_PPV_ARGS(&client_info_source));
   }
