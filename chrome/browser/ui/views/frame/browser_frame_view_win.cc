@@ -82,6 +82,17 @@ constexpr int kMaximizedLeftMargin = 2;
 
 constexpr int kIconTitleSpacing = 5;
 
+// IsWindowArranged is a Windows 10 function: user32.dll of Windows 8.1
+// (Windows RT 8.1 included) does not export it, and the 32-bit ARM user32.lib
+// has no import for it. It is looked up at run time; without it no window
+// counts as arranged.
+BOOL IsWindowArrangedIfPresent(HWND hwnd) {
+  static const auto is_window_arranged =
+      reinterpret_cast<decltype(&::IsWindowArranged)>(::GetProcAddress(
+          ::GetModuleHandleW(L"user32.dll"), "IsWindowArranged"));
+  return is_window_arranged && is_window_arranged(hwnd);
+}
+
 }  // namespace
 
 // Wrapper around MinimizeButtonMetrics so that calls don't need to be routed
@@ -483,7 +494,7 @@ void BrowserFrameViewWin::OnThemeChanged() {
 gfx::RoundedCornersF BrowserFrameViewWin::GetWindowRoundedCorners() const {
   const auto* const widget = GetWidget();
   if (widget && !widget->IsMaximized() && !widget->IsFullscreen() &&
-      !IsWindowArranged(views::HWNDForWidget(widget))) {
+      !IsWindowArrangedIfPresent(views::HWNDForWidget(widget))) {
     return gfx::RoundedCornersF(
         GetLayoutConstant(LayoutConstant::kToolbarCornerRadius));
   }

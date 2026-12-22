@@ -307,6 +307,17 @@ constexpr int kSynthesizedMouseMessagesTimeDifference = 500;
 // True if any browser window is in a menu loop.
 bool g_is_in_native_menu_loop = false;
 
+// IsWindowArranged is a Windows 10 function: user32.dll of Windows 8.1
+// (Windows RT 8.1 included) does not export it, and the 32-bit ARM user32.lib
+// has no import for it. It is looked up at run time; without it no window
+// counts as arranged.
+BOOL IsWindowArrangedIfPresent(HWND hwnd) {
+  static const auto is_window_arranged =
+      reinterpret_cast<decltype(&::IsWindowArranged)>(::GetProcAddress(
+          ::GetModuleHandleW(L"user32.dll"), "IsWindowArranged"));
+  return is_window_arranged && is_window_arranged(hwnd);
+}
+
 }  // namespace
 
 // A scoping class that prevents a window from being able to redraw in response
@@ -725,7 +736,7 @@ void HWNDMessageHandler::Show(ui::mojom::WindowShowState show_state,
     native_show_state = SW_SHOWMAXIMIZED;
   } else {
     const bool is_maximized_or_arranged =
-        IsMaximized() || IsWindowArranged(hwnd());
+        IsMaximized() || IsWindowArrangedIfPresent(hwnd());
 
     // Use SW_SHOW/SW_SHOWNA instead of SW_SHOWNORMAL/SW_SHOWNOACTIVATE so that
     // the window is not restored to its original position if it is maximized.
@@ -3115,7 +3126,7 @@ void HWNDMessageHandler::OnWindowPosChanging(WINDOWPOS* window_pos) {
       if (same_monitor &&
           (incorrect_maximized_bounds || fullscreen_without_hack ||
            work_area_changed) &&
-          !IsWindowArranged(hwnd())) {
+          !IsWindowArrangedIfPresent(hwnd())) {
         // A rect for the monitor we're on changed.  Normally Windows notifies
         // us about this (and thus we're reaching here due to the SetWindowPos()
         // call in OnSettingChange() above), but with some software (e.g.
