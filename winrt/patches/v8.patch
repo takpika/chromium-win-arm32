@@ -255,3 +255,20 @@ index 16cd153d58d4622d0c514c0cc8b4dac7b528886e..27351be62cf3e82f91f763e356e11d68
  #else
      state.pc = reinterpret_cast<void*>(context.Eip);
      state.sp = reinterpret_cast<void*>(context.Esp);
+diff --git a/src/snapshot/embedded/platform-embedded-file-writer-win.cc b/src/snapshot/embedded/platform-embedded-file-writer-win.cc
+index bf76435717cf63f6f7be288c9b7e963c14b29425..2a5437e2a7453d3d51109a8fa74a49935757f1b7 100644
+--- a/src/snapshot/embedded/platform-embedded-file-writer-win.cc
++++ b/src/snapshot/embedded/platform-embedded-file-writer-win.cc
+@@ -41,8 +41,10 @@ namespace internal {
+ // https://docs.microsoft.com/en-us/cpp/assembler/arm/arm-assembler-reference
+ 
+ // Name mangling.
+-// Symbols are prefixed with an underscore on 32-bit architectures.
+-#if !defined(V8_TARGET_ARCH_X64) && !defined(V8_TARGET_ARCH_ARM64)
++// Symbols are prefixed with an underscore on 32-bit x86 only; 32-bit ARM,
++// like x64 and ARM64, uses undecorated names.
++#if !defined(V8_TARGET_ARCH_X64) && !defined(V8_TARGET_ARCH_ARM64) && \
++    !defined(V8_TARGET_ARCH_ARM)
+ #define SYMBOL_PREFIX "_"
+ #else
+ #define SYMBOL_PREFIX ""
