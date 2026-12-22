@@ -245,6 +245,13 @@ source_set("audio") {
       "winmm.lib",
       "mmdevapi.lib",
     ]
+
+    # Windows on ARM32 compiles without _MSC_VER, so the SDK's ks.h declares
+    # the KS GUIDs (KSDATAFORMAT_SUBTYPE_*, AUDIO_EFFECT_TYPE_*) extern instead
+    # of using __uuidof; Microsoft's ksuser.lib holds them.
+    if (current_cpu == "arm") {
+      libs += [ "ksuser.lib" ]
+    }
   }
 
   if (is_android) {
