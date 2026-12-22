@@ -3233,6 +3233,13 @@ source_set("browser") {
     if (current_cpu != "arm") {
       libs += [ "dinput8.lib" ]
     }
+
+    # The SDK's <sapi.h> links sapi.lib (the SAPI CLSIDs) with
+    # `#pragma comment(lib, "sapi.lib")`; Windows on ARM32 compiles with
+    # mingw-w64's <sapi.h>, which has no such pragma.
+    if (current_cpu == "arm") {
+      libs += [ "sapi.lib" ]
+    }
   }
 
   if (is_win || is_mac) {
