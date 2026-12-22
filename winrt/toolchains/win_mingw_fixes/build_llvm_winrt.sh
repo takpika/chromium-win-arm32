@@ -93,6 +93,9 @@
 #    the descriptor's Type field, as the Windows SDK's does (base's trace_logging_minimal_win.cc, V8's ETW support).
 #  - mingw-w64-math-frexpf-ucrt.patch on the installed mingw-w64 headers: with the UCRT, math.h defines frexpf inline,
 #    as the UCRT's math.h does (the Microsoft static CRT has no frexpf; swiftshader calls it).
+#  - mingw-w64-fenv-feraiseexcept-ucrt-inline.patch on the installed mingw-w64 headers: with the UCRT, fenv.h defines
+#    feraiseexcept inline with the SDK's body, as the SDK's fenv.h does (the Microsoft CRT has no feraiseexcept;
+#    v8's ieee754.cc calls it through llvm-libc).
 #  - mingw-w64-wincrypt-symbol-prefix.patch on the installed mingw-w64 headers: wincrypt.h honours
 #    WINCRYPT_USE_SYMBOL_PREFIX, as the Windows SDK's does (Chromium defines it to include BoringSSL with windows.h).
 #  - mingw-w64-corecrt-wio-share.patch on the installed mingw-w64 headers: corecrt_wio.h (io.h, wchar.h) includes
@@ -368,6 +371,18 @@ for o in -O0 -O2; do
   "$OUT/bin/clang" --target=armv7-w64-windows-gnu $o -c "$T/frx.c" -o "$T/frx.o"
   "$OUT/bin/clang" --target=armv7-w64-windows-gnu $o -x c++ -c "$T/frx.c" -o "$T/frx_cc.o"
   if "$OUT/bin/llvm-nm" -u "$T/frx.o" "$T/frx_cc.o" | grep -qw frexpf; then echo "frexpf still external ($o)" >&2; exit 1; fi
+done
+patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
+  < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-fenv-feraiseexcept-ucrt-inline.patch"
+# A feraiseexcept caller, in C and C++, at -O0 and -O2, leaves no external reference to feraiseexcept (the Microsoft
+# CRT has none) and keeps a division that raises the exception.
+printf '#include <fenv.h>\nint f(int e) { return feraiseexcept(e); }\n' > "$T/fer.c"
+for o in -O0 -O2; do
+  for l in c c++; do
+    "$OUT/bin/clang" --target=armv7-w64-windows-gnu $o -x $l -c "$T/fer.c" -o "$T/fer.o"
+    if "$OUT/bin/llvm-nm" -u "$T/fer.o" | grep -qw feraiseexcept; then echo "feraiseexcept still external ($o $l)" >&2; exit 1; fi
+    "$OUT/bin/llvm-objdump" -d "$T/fer.o" | grep -q vdiv.f64 || { echo "no division ($o $l)" >&2; exit 1; }
+  done
 done
 patch -d "$OUT/generic-w64-mingw32/include" -p3 --forward \
   < "$SRC/winrt/toolchains/win_mingw_fixes/mingw-w64-wincrypt-symbol-prefix.patch"
