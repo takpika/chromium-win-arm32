@@ -14,5 +14,6 @@ third_party/perfetto third_party+perfetto.patch
 third_party/pthreadpool/src third_party+pthreadpool+src.patch
 third_party/skia third_party+skia.patch
 third_party/swiftshader third_party+swiftshader.patch
+third_party/tflite/src third_party+tflite+src.patch
 third_party/webrtc third_party+webrtc.patch
 v8 v8.patch

@@ -1,0 +1,31 @@
+diff --git a/tensorflow/lite/profiling/time.cc b/tensorflow/lite/profiling/time.cc
+index da3d7b8ca742a12fa2dc98411b80ec4b2a1d45a3..73f82cbf1c4248a0fda59f6097ffe62c02d06fb6 100644
+--- a/tensorflow/lite/profiling/time.cc
++++ b/tensorflow/lite/profiling/time.cc
+@@ -14,7 +14,7 @@ limitations under the License.
+ ==============================================================================*/
+ #include "tensorflow/lite/profiling/time.h"
+ 
+-#if defined(_MSC_VER)
++#if defined(_WIN32)
+ #include <chrono>  // NOLINT(build/c++11)
+ #include <thread>  // NOLINT(build/c++11)
+ #else
+@@ -26,7 +26,7 @@ namespace tflite {
+ namespace profiling {
+ namespace time {
+ 
+-#if defined(_MSC_VER)
++#if defined(_WIN32)
+ 
+ uint64_t NowMicros() {
+   return static_cast<uint64_t>(
+@@ -62,7 +62,7 @@ void SleepForMicros(uint64_t micros) {
+   nanosleep(&sleep_time, nullptr);
+ }
+ 
+-#endif  // defined(_MSC_VER)
++#endif  // defined(_WIN32)
+ 
+ }  // namespace time
+ }  // namespace profiling
