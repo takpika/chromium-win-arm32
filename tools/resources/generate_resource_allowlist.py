@@ -62,6 +62,7 @@ def GetResourceAllowlistPDB(path):
       [os.path.join(llvm_bindir, 'llvm-pdbutil'), 'dump', '-publics', path],
       stdout=subprocess.PIPE)
   names = ''
+  itanium_ids = set()
   for line in pdbutil.stdout:
     line = line.decode('utf8')
     # Read a line of the form
@@ -76,6 +77,16 @@ def GetResourceAllowlistPDB(path):
     # C++ mangled names are supposed to begin with `?`, so check for that.
     if 'AllowlistedResource' in sym_name and sym_name.startswith('?'):
       names += sym_name + '\n'
+    # A build for the GNU ABI (MinGW) has Itanium-mangled names, e.g.
+    # "_ZN2ui19AllowlistedResourceILi5484EEEvv": the identifier is read from
+    # the name, as ExtractAllowlistFromFile reads it.
+    itanium_prefix = '_ZN2ui19AllowlistedResourceILi'
+    if sym_name.startswith(itanium_prefix):
+      start = len(itanium_prefix)
+      try:
+        itanium_ids.add(int(sym_name[start:sym_name.index('E', start)]))
+      except ValueError:
+        continue
   exit_code = pdbutil.wait()
   if exit_code != 0:
     raise Exception('llvm-pdbutil exited with exit code %d' % exit_code)
@@ -84,7 +95,7 @@ def GetResourceAllowlistPDB(path):
                              stdin=subprocess.PIPE,
                              stdout=subprocess.PIPE)
   stdout, _ = undname.communicate(names.encode('utf8'))
-  resource_ids = set()
+  resource_ids = itanium_ids
   for line in stdout.split(b'\n'):
     line = line.decode('utf8')
     # Read a line of the form
