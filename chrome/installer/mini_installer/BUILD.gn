@@ -36,6 +36,17 @@ declare_args() {
 config("mini_installer_compiler_flags") {
   # Disable buffer security checking.
   cflags = [ "/GS-" ]
+
+  if (current_cpu == "arm") {
+    # Windows on ARM32 compiles for armv7-w64-windows-gnu, the Itanium C++ ABI
+    # (//build/config/win), where /GR- (clang-cl's -fno-rtti-data) still puts a
+    # type_info in every vtable, which refers to libc++abi's
+    # __cxxabiv1::__class_type_info vtable. mini_installer links without the
+    # standard library (no_default_deps), so its polymorphic delegates would
+    # leave that symbol undefined. -fno-rtti leaves the type_info out, as /GR-
+    # does for the Microsoft ABI.
+    cflags_cc = [ "/clang:-fno-rtti" ]
+  }
 }
 
 source_set("lib") {
